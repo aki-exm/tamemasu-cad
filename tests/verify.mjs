@@ -33,6 +33,16 @@ test('規格マスタ（溜桝・側溝）の整合性確認', () => {
     assert.ok(g.outerW > g.innerW, `側溝外幅>内幅: ${g.id}`);
     assert.ok(g.outerH >= g.innerH, `側溝全高>=内高: ${g.id}`);
   }
+
+  // Frequently used gutters (自由勾配・新FS) appear first in catalog & all quick-chip IDs exist
+  assert.ok(catalog.GUTTER_PRESETS[0].id.startsWith('reborn-'), '先頭が自由勾配側溝であること');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const chipIds = [...html.matchAll(/data-gutter="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(chipIds.length >= 12, 'クイック選択チップが12個以上あること');
+  const idSet = new Set(catalog.GUTTER_PRESETS.map((g) => g.id));
+  for (const cid of chipIds) {
+    assert.ok(idSet.has(cid), `クイック選択IDがマスタに存在すること: ${cid}`);
+  }
 });
 
 test('直角接続の配置計算（中央揃え・外側左端揃え・外側右端揃え・内壁揃え）', () => {

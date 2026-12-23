@@ -68,10 +68,10 @@
       projectNote: '',
       basin: basin,
       sides: {
-        top: makeSideFromPreset('jis-u300b', { enabled: true, align: 'left', angleDeg: 0 }),
-        right: makeSideFromPreset('fpu-300x300', { enabled: true, align: 'center', angleDeg: 10 }),
-        bottom: makeSideFromPreset('fpu-300x300', { enabled: false }),
-        left: makeSideFromPreset('fpu-300x300', { enabled: true, align: 'center', angleDeg: 0 })
+        top: makeSideFromPreset('fs-300x300', { enabled: true, align: 'left', angleDeg: 0 }),
+        right: makeSideFromPreset('reborn-300x300', { enabled: true, align: 'center', angleDeg: 10 }),
+        bottom: makeSideFromPreset('reborn-300x300', { enabled: false }),
+        left: makeSideFromPreset('reborn-300x300', { enabled: true, align: 'center', angleDeg: 0 })
       }
     };
   }
@@ -215,6 +215,9 @@
       btn.classList.toggle('active', alignVal === s.align);
       if (alignVal === 'left') btn.textContent = '左端（' + meta.leftEdgeLabel + '）';
       if (alignVal === 'right') btn.textContent = '右端（' + meta.rightEdgeLabel + '）';
+    });
+    document.querySelectorAll('.gutter-chip').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-gutter') === s.presetId);
     });
     document.querySelectorAll('.side-tab').forEach(function (btn) {
       var selected = btn.getAttribute('data-side') === activeSide;
@@ -431,6 +434,9 @@
   }
 
   function bindSideEvents() {
+    document.querySelectorAll('.gutter-chip').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-gutter') === s.presetId);
+    });
     document.querySelectorAll('.side-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
         selectSide(btn.getAttribute('data-side'), false);
@@ -470,45 +476,13 @@
       }
     });
 
-    // Drag-to-pan when zoomed in + double-click to reset zoom to 100%
-    var wrapper = $('canvas-wrapper');
-    var panState = null;
-    wrapper.addEventListener('mousedown', function (e) {
-      if (zoomPct <= 100 || e.button !== 0) return;
-      panState = { x: e.clientX, y: e.clientY, left: wrapper.scrollLeft, top: wrapper.scrollTop };
-      didPanCanvas = false;
-      wrapper.classList.add('is-panning');
-    });
-    window.addEventListener('mousemove', function (e) {
-      if (!panState) return;
-      var dx = e.clientX - panState.x;
-      var dy = e.clientY - panState.y;
-      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
-        didPanCanvas = true;
-      }
-      wrapper.scrollLeft = panState.left - dx;
-      wrapper.scrollTop = panState.top - dy;
-    });
-    window.addEventListener('mouseup', function () {
-      if (!panState) return;
-      panState = null;
-      wrapper.classList.remove('is-panning');
-    });
-    wrapper.addEventListener('dblclick', function () {
-      if (zoomPct === 100) return;
-      zoomPct = 100;
-      applyZoom();
-      showToast('全体表示（100%）に戻しました');
-    });
-
     $('side-enabled').addEventListener('change', function (e) {
       state.sides[activeSide].enabled = e.target.checked;
       syncSideInputs();
       renderAll();
     });
 
-    $('side-preset').addEventListener('change', function (e) {
-      var id = e.target.value;
+    function applySidePreset(id) {
       var s = state.sides[activeSide];
       s.presetId = id;
       if (id !== 'custom') {
@@ -520,6 +494,16 @@
       }
       syncSideInputs();
       renderAll();
+    }
+
+    $('side-preset').addEventListener('change', function (e) {
+      applySidePreset(e.target.value);
+    });
+
+    document.querySelectorAll('.gutter-chip').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        applySidePreset(btn.getAttribute('data-gutter'));
+      });
     });
 
     $('side-label').addEventListener('input', function (e) {
@@ -647,6 +631,37 @@
     });
   }
 
+  function bindCanvasPanEvents() {
+    var wrapper = $('canvas-wrapper');
+    var panState = null;
+
+    wrapper.addEventListener('mousedown', function (e) {
+      if (zoomPct <= 100 || e.button !== 0) return;
+      panState = { x: e.clientX, y: e.clientY, left: wrapper.scrollLeft, top: wrapper.scrollTop };
+      didPanCanvas = false;
+      wrapper.classList.add('is-panning');
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!panState) return;
+      var dx = e.clientX - panState.x;
+      var dy = e.clientY - panState.y;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) didPanCanvas = true;
+      wrapper.scrollLeft = panState.left - dx;
+      wrapper.scrollTop = panState.top - dy;
+    });
+    window.addEventListener('mouseup', function () {
+      if (!panState) return;
+      panState = null;
+      wrapper.classList.remove('is-panning');
+    });
+    wrapper.addEventListener('dblclick', function () {
+      if (zoomPct === 100) return;
+      zoomPct = 100;
+      applyZoom();
+      showToast('全体表示（100%）に戻しました');
+    });
+  }
+
   function init() {
     populateGroupedSelect($('basin-preset'), catalog.BASIN_PRESETS);
     populateGroupedSelect($('side-preset'), catalog.GUTTER_PRESETS);
@@ -654,6 +669,7 @@
     syncSideInputs();
     bindBasinEvents();
     bindSideEvents();
+    bindCanvasPanEvents();
     bindActionEvents();
     renderAll();
   }

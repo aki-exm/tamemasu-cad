@@ -467,6 +467,68 @@ select:focus-visible {
   pointer-events: none;
 }
 
+/* Quick Gutter Selector */
+.quick-gutter-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border-soft);
+  border-radius: 7px;
+}
+
+.quick-gutter-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.quick-gutter-group {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+}
+
+.quick-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding-top: 5px;
+}
+
+.quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.gutter-chip {
+  padding: 5px 8px;
+  min-height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.gutter-chip:hover {
+  background: #e0f2fe;
+  border-color: var(--primary);
+}
+
+.gutter-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
 .align-buttons {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -744,16 +806,18 @@ select:focus-visible {
   border: 2px dashed #d97706;
 }
 
-.swatch-hidden {
+.swatch-hidden,
+.swatch-center {
   background: transparent;
-  border-top: 2px dashed #64748b;
   height: 0;
 }
 
+.swatch-hidden {
+  border-top: 2px dashed #64748b;
+}
+
 .swatch-center {
-  background: transparent;
   border-top: 2px dashed #dc2626;
-  height: 0;
 }
 
 .svg-stage {
@@ -934,6 +998,7 @@ select:focus-visible {
   .btn,
   .align-btn,
   .chip-btn,
+  .gutter-chip,
   .btn-mini,
   .btn-soft {
     min-height: 44px;

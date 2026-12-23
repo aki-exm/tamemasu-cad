@@ -44,6 +44,25 @@
   // 側溝プリセット（単位: mm）
   // outerW: 外幅, innerW: 内幅(水路幅), outerH: 本体全高, innerH: 内高(水路深さ), lidT: 蓋掛かり・蓋厚目安, bottomT: 底板厚
   var GUTTER_PRESETS = [
+    // ★ よく使う：大野コンクリート 自由勾配側溝（リボーン・T-25）
+    { id: 'reborn-300x300', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 300×300（リボーン）', outerW: 500, innerW: 300, outerH: 445, innerH: 300, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+    { id: 'reborn-300x400', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 300×400（リボーン）', outerW: 500, innerW: 300, outerH: 545, innerH: 400, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+    { id: 'reborn-300x500', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 300×500（リボーン）', outerW: 500, innerW: 300, outerH: 645, innerH: 500, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+    { id: 'reborn-300x600', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 300×600（リボーン）', outerW: 500, innerW: 300, outerH: 745, innerH: 600, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+    { id: 'reborn-400x400', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 400×400（リボーン）', outerW: 610, innerW: 400, outerH: 560, innerH: 400, lidT: 160, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+    { id: 'reborn-400x500', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 400×500（リボーン）', outerW: 610, innerW: 400, outerH: 660, innerH: 500, lidT: 160, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+    { id: 'reborn-500x500', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 500×500（リボーン）', outerW: 720, innerW: 500, outerH: 675, innerH: 500, lidT: 175, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+    { id: 'reborn-600x600', category: '★ よく使う：自由勾配側溝（リボーン・大野）', name: '自由勾配 600×600（リボーン）', outerW: 830, innerW: 600, outerH: 830, innerH: 600, lidT: 230, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
+
+    // ★ よく使う：大野コンクリート 新FS側溝（落蓋・T-25）
+    { id: 'fs-300x300', category: '★ よく使う：新FS側溝（落蓋・大野）', name: '新FS 300×300', outerW: 410, innerW: 300, outerH: 500, innerH: 300, lidT: 120, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
+    { id: 'fs-300x400', category: '★ よく使う：新FS側溝（落蓋・大野）', name: '新FS 300×400', outerW: 420, innerW: 300, outerH: 605, innerH: 400, lidT: 125, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
+    { id: 'fs-300x500', category: '★ よく使う：新FS側溝（落蓋・大野）', name: '新FS 300×500', outerW: 430, innerW: 300, outerH: 710, innerH: 500, lidT: 130, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
+    { id: 'fs-300x600', category: '★ よく使う：新FS側溝（落蓋・大野）', name: '新FS 300×600', outerW: 440, innerW: 300, outerH: 820, innerH: 600, lidT: 135, bottomT: 85, note: '大野コンクリート 落蓋側溝 T-25' },
+    { id: 'fs-400x400', category: '★ よく使う：新FS側溝（落蓋・大野）', name: '新FS 400×400', outerW: 510, innerW: 400, outerH: 615, innerH: 400, lidT: 135, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
+    { id: 'fs-400x500', category: '★ よく使う：新FS側溝（落蓋・大野）', name: '新FS 400×500', outerW: 520, innerW: 400, outerH: 715, innerH: 500, lidT: 135, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
+    { id: 'fs-500x500', category: '★ よく使う：新FS側溝（落蓋・大野）', name: '新FS 500×500', outerW: 630, innerW: 500, outerH: 750, innerH: 500, lidT: 160, bottomT: 90, note: '大野コンクリート 落蓋側溝 T-25' },
+
     // 福岡県規格 FPU側溝（新福岡県規格・T-25）
     { id: 'fpu-250x250', category: '福岡県規格 FPU側溝（T-25）', name: 'FPU 250×250', outerW: 370, innerW: 250, outerH: 405, innerH: 250, lidT: 95, bottomT: 60, note: '新福岡県規格 落蓋式' },
     { id: 'fpu-300x300', category: '福岡県規格 FPU側溝（T-25）', name: 'FPU 300×300', outerW: 420, innerW: 300, outerH: 465, innerH: 300, lidT: 105, bottomT: 60, note: '新福岡県規格 落蓋式' },
@@ -58,25 +77,6 @@
     { id: 'ipu-300x400', category: '福岡県規格 IPU側溝（防音PU）', name: 'IPU 300×400', outerW: 530, innerW: 300, outerH: 565, innerH: 400, lidT: 95, bottomT: 70, note: '旧福岡県規格 PU3/4型' },
     { id: 'ipu-400x400', category: '福岡県規格 IPU側溝（防音PU）', name: 'IPU 400×400', outerW: 640, innerW: 400, outerH: 580, innerH: 400, lidT: 110, bottomT: 70, note: '旧福岡県規格 PU3/4型' },
     { id: 'ipu-400x500', category: '福岡県規格 IPU側溝（防音PU）', name: 'IPU 400×500', outerW: 640, innerW: 400, outerH: 680, innerH: 500, lidT: 110, bottomT: 70, note: '旧福岡県規格 PU3/4型' },
-
-    // 大野コンクリート 新FS側溝（落蓋・T-25）
-    { id: 'fs-300x300', category: '大野コンクリート 新FS側溝', name: '新FS 300×300', outerW: 410, innerW: 300, outerH: 500, innerH: 300, lidT: 120, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
-    { id: 'fs-300x400', category: '大野コンクリート 新FS側溝', name: '新FS 300×400', outerW: 420, innerW: 300, outerH: 605, innerH: 400, lidT: 125, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
-    { id: 'fs-300x500', category: '大野コンクリート 新FS側溝', name: '新FS 300×500', outerW: 430, innerW: 300, outerH: 710, innerH: 500, lidT: 130, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
-    { id: 'fs-300x600', category: '大野コンクリート 新FS側溝', name: '新FS 300×600', outerW: 440, innerW: 300, outerH: 820, innerH: 600, lidT: 135, bottomT: 85, note: '大野コンクリート 落蓋側溝 T-25' },
-    { id: 'fs-400x400', category: '大野コンクリート 新FS側溝', name: '新FS 400×400', outerW: 510, innerW: 400, outerH: 615, innerH: 400, lidT: 135, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
-    { id: 'fs-400x500', category: '大野コンクリート 新FS側溝', name: '新FS 400×500', outerW: 520, innerW: 400, outerH: 715, innerH: 500, lidT: 135, bottomT: 80, note: '大野コンクリート 落蓋側溝 T-25' },
-    { id: 'fs-500x500', category: '大野コンクリート 新FS側溝', name: '新FS 500×500', outerW: 630, innerW: 500, outerH: 750, innerH: 500, lidT: 160, bottomT: 90, note: '大野コンクリート 落蓋側溝 T-25' },
-
-    // 大野コンクリート リボーン側溝（自由勾配・T-25）
-    { id: 'reborn-300x300', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 300×300', outerW: 500, innerW: 300, outerH: 445, innerH: 300, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
-    { id: 'reborn-300x400', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 300×400', outerW: 500, innerW: 300, outerH: 545, innerH: 400, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
-    { id: 'reborn-300x500', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 300×500', outerW: 500, innerW: 300, outerH: 645, innerH: 500, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
-    { id: 'reborn-300x600', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 300×600', outerW: 500, innerW: 300, outerH: 745, innerH: 600, lidT: 145, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
-    { id: 'reborn-400x400', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 400×400', outerW: 610, innerW: 400, outerH: 560, innerH: 400, lidT: 160, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
-    { id: 'reborn-400x500', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 400×500', outerW: 610, innerW: 400, outerH: 660, innerH: 500, lidT: 160, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
-    { id: 'reborn-500x500', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 500×500', outerW: 720, innerW: 500, outerH: 675, innerH: 500, lidT: 175, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
-    { id: 'reborn-600x600', category: '大野コンクリート リボーン側溝（自由勾配）', name: 'リボーン 600×600', outerW: 830, innerW: 600, outerH: 830, innerH: 600, lidT: 230, bottomT: 0, note: '自由勾配側溝 T-25（底版現場打）' },
 
     // 福岡市規格 管渠型側溝（SD側溝）
     { id: 'fuk-sd300', category: '福岡市規格 管渠型側溝（SD）', name: '福岡市 SD300 (300×400)', outerW: 480, innerW: 300, outerH: 560, innerH: 400, lidT: 90, bottomT: 70, note: '福岡市標準図集 管渠型 T-25' },
@@ -127,7 +127,7 @@
     for (var i = 0; i < GUTTER_PRESETS.length; i++) {
       if (GUTTER_PRESETS[i].id === id) return GUTTER_PRESETS[i];
     }
-    return GUTTER_PRESETS[1]; // default fpu-300x300
+    return GUTTER_PRESETS[0]; // default reborn-300x300
   }
 
   function groupByCategory(list) {
