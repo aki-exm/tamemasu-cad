@@ -14,73 +14,87 @@
     </div>
     <div class="export-actions">
       <button type="button" id="btn-export-pdf" class="btn btn-primary" title="A4横レイアウトでPDF保存・印刷">PDF保存 / 印刷</button>
-      <button type="button" id="btn-export-png" class="btn btn-secondary" title="高解像度PNG画像として保存">PNG画像</button>
-      <button type="button" id="btn-export-svg" class="btn btn-outline" title="ベクターSVGとして保存">SVG</button>
       <button type="button" id="btn-export-dxf" class="btn btn-accent" title="AutoCAD・Jw_cad対応 DXF（1:1 mm）を保存">AutoCAD (DXF)</button>
-      <button type="button" id="btn-reset" class="btn btn-ghost" title="初期設定に戻す">リセット</button>
+      <button type="button" id="btn-export-png" class="btn btn-outline" title="高解像度PNG画像として保存">PNG画像</button>
+      <button type="button" id="btn-export-svg" class="btn btn-outline" title="ベクターSVGとして保存">SVG</button>
+      <span class="header-divider" aria-hidden="true"></span>
+      <button type="button" id="btn-reset" class="btn btn-ghost" title="初期設定に戻す（直後に元に戻せます）">リセット</button>
     </div>
   </header>
 
-  <main class="workspace">
-    <!-- 左：入力パネル -->
-    <aside class="control-panel no-print">
-      <section class="card">
-        <h2 class="card-title">1. 図面情報</h2>
-        <div class="form-grid-1">
-          <label class="field">
-            <span>図面タイトル</span>
-            <input type="text" id="input-title" placeholder="例：溜桝（雨水桝）5面図" />
-          </label>
-          <label class="field">
-            <span>現場名・備考（図面枠に表示）</span>
-            <input type="text" id="input-note" placeholder="例：〇〇地区側溝改修工事 桝No.1" />
-          </label>
-        </div>
-      </section>
+  <nav class="mobile-jump-bar no-print" aria-label="画面内移動">
+    <a href="#preview-section" class="jump-link">図面プレビュー</a>
+    <a href="#control-section" class="jump-link">寸法・接続設定</a>
+    <a href="#spec-section" class="jump-link">仕様一覧表</a>
+  </nav>
 
+  <main class="workspace">
+    <!-- 左：入力パネル（スマホでは図面の下に配置） -->
+    <aside class="control-panel no-print" id="control-section">
       <section class="card">
-        <h2 class="card-title">2. 溜桝（本体）の規格・寸法</h2>
+        <h2 class="card-title">1. 溜桝（本体）の規格・寸法</h2>
         <label class="field">
           <span>規格リストから選択</span>
           <select id="basin-preset"></select>
         </label>
         <p id="basin-preset-note" class="hint"></p>
 
-        <div class="form-grid-2">
-          <label class="field">
-            <span>内幅 X (mm)</span>
-            <input type="number" id="basin-innerW" min="100" max="3000" step="10" />
-          </label>
-          <label class="field">
-            <span>内奥行 Y (mm)</span>
-            <input type="number" id="basin-innerD" min="100" max="3000" step="10" />
-          </label>
-          <label class="field">
-            <span>壁厚 t (mm)</span>
-            <input type="number" id="basin-wallT" min="30" max="500" step="10" />
-          </label>
-          <label class="field">
-            <span>内深さ Hi (mm)</span>
-            <input type="number" id="basin-innerH" min="150" max="4000" step="10" />
-          </label>
-          <label class="field">
-            <span>底版厚 tb (mm)</span>
-            <input type="number" id="basin-bottomT" min="30" max="500" step="10" />
-          </label>
-          <div class="computed-box">
-            <span>外形（自動計算）</span>
-            <strong id="basin-computed-summary">-</strong>
-          </div>
+        <div class="computed-bar">
+          <span>外形（自動計算）</span>
+          <strong id="basin-computed-summary">-</strong>
         </div>
+
+        <details class="sub-details" id="basin-dims-details">
+          <summary>
+            <span>寸法を微調整・手動入力</span>
+            <span class="summary-meta" id="basin-dims-summary">-</span>
+          </summary>
+          <div class="details-body form-grid-2">
+            <label class="field">
+              <span>内幅 X (mm)</span>
+              <input type="number" id="basin-innerW" min="100" max="3000" step="10" />
+            </label>
+            <label class="field">
+              <span>内奥行 Y (mm)</span>
+              <input type="number" id="basin-innerD" min="100" max="3000" step="10" />
+            </label>
+            <label class="field">
+              <span>壁厚 t (mm)</span>
+              <input type="number" id="basin-wallT" min="30" max="500" step="10" />
+            </label>
+            <label class="field">
+              <span>内深さ Hi (mm)</span>
+              <input type="number" id="basin-innerH" min="150" max="4000" step="10" />
+            </label>
+            <label class="field">
+              <span>底版厚 tb (mm)</span>
+              <input type="number" id="basin-bottomT" min="30" max="500" step="10" />
+            </label>
+          </div>
+        </details>
       </section>
 
-      <section class="card">
-        <h2 class="card-title">3. 四方向の側溝接続設定</h2>
-        <div class="side-tabs" role="tablist">
-          <button type="button" class="side-tab active" data-side="top" role="tab">上 (A面)<span class="tab-badge" id="badge-top"></span></button>
-          <button type="button" class="side-tab" data-side="right" role="tab">右 (B面)<span class="tab-badge" id="badge-right"></span></button>
-          <button type="button" class="side-tab" data-side="bottom" role="tab">下 (C面)<span class="tab-badge" id="badge-bottom"></span></button>
-          <button type="button" class="side-tab" data-side="left" role="tab">左 (D面)<span class="tab-badge" id="badge-left"></span></button>
+      <section class="card" id="side-config-card">
+        <h2 class="card-title">2. 四方向の側溝接続設定</h2>
+        <p class="hint hint-tight">タブまたは図面上の各側面をクリックして編集面を切り替えられます。</p>
+
+        <div class="side-tabs" role="tablist" aria-label="接続面の選択">
+          <button type="button" class="side-tab active" data-side="top" role="tab" aria-selected="true">
+            <span class="tab-label">上 (A面)<span class="tab-alert" id="alert-top" aria-hidden="true"></span></span>
+            <span class="tab-badge" id="badge-top"></span>
+          </button>
+          <button type="button" class="side-tab" data-side="right" role="tab" aria-selected="false">
+            <span class="tab-label">右 (B面)<span class="tab-alert" id="alert-right" aria-hidden="true"></span></span>
+            <span class="tab-badge" id="badge-right"></span>
+          </button>
+          <button type="button" class="side-tab" data-side="bottom" role="tab" aria-selected="false">
+            <span class="tab-label">下 (C面)<span class="tab-alert" id="alert-bottom" aria-hidden="true"></span></span>
+            <span class="tab-badge" id="badge-bottom"></span>
+          </button>
+          <button type="button" class="side-tab" data-side="left" role="tab" aria-selected="false">
+            <span class="tab-label">左 (D面)<span class="tab-alert" id="alert-left" aria-hidden="true"></span></span>
+            <span class="tab-badge" id="badge-left"></span>
+          </button>
         </div>
 
         <div id="side-editor" class="side-editor">
@@ -94,43 +108,48 @@
 
           <div id="side-fields" class="side-fields">
             <label class="field">
-              <span>側溝の規格リスト（手動入力可）</span>
+              <span>側溝の規格リスト（既設は「手動入力」）</span>
               <select id="side-preset"></select>
             </label>
-            <div class="form-grid-1">
-              <label class="field">
-                <span>図面表示名（自由変更可）</span>
-                <input type="text" id="side-label" placeholder="例：既設U字溝300" />
-              </label>
-            </div>
 
-            <div class="sub-section-title">側溝の寸法 (mm) ※既設用に直接編集可能</div>
-            <div class="form-grid-3">
-              <label class="field">
-                <span>外幅</span>
-                <input type="number" id="side-outerW" min="60" max="2000" step="5" />
-              </label>
-              <label class="field">
-                <span>内幅</span>
-                <input type="number" id="side-innerW" min="40" max="1800" step="5" />
-              </label>
-              <label class="field">
-                <span>全高</span>
-                <input type="number" id="side-outerH" min="60" max="2500" step="5" />
-              </label>
-              <label class="field">
-                <span>内高</span>
-                <input type="number" id="side-innerH" min="40" max="2200" step="5" />
-              </label>
-              <label class="field">
-                <span>蓋厚目安</span>
-                <input type="number" id="side-lidT" min="0" max="400" step="5" />
-              </label>
-              <label class="field">
-                <span>底板厚</span>
-                <input type="number" id="side-bottomT" min="0" max="400" step="5" />
-              </label>
-            </div>
+            <details class="sub-details" id="side-dims-details">
+              <summary>
+                <span>側溝の寸法を詳細編集（既設・微調整用）</span>
+                <span class="summary-meta" id="side-dims-summary">-</span>
+              </summary>
+              <div class="details-body">
+                <label class="field">
+                  <span>図面表示名（自由変更可）</span>
+                  <input type="text" id="side-label" placeholder="例：既設U字溝300" />
+                </label>
+                <div class="form-grid-3">
+                  <label class="field">
+                    <span>外幅</span>
+                    <input type="number" id="side-outerW" min="60" max="2000" step="5" />
+                  </label>
+                  <label class="field">
+                    <span>内幅</span>
+                    <input type="number" id="side-innerW" min="40" max="1800" step="5" />
+                  </label>
+                  <label class="field">
+                    <span>全高</span>
+                    <input type="number" id="side-outerH" min="60" max="2500" step="5" />
+                  </label>
+                  <label class="field">
+                    <span>内高</span>
+                    <input type="number" id="side-innerH" min="40" max="2200" step="5" />
+                  </label>
+                  <label class="field">
+                    <span>蓋厚目安</span>
+                    <input type="number" id="side-lidT" min="0" max="400" step="5" />
+                  </label>
+                  <label class="field">
+                    <span>底板厚</span>
+                    <input type="number" id="side-bottomT" min="0" max="400" step="5" />
+                  </label>
+                </div>
+              </div>
+            </details>
 
             <div class="sub-section-title">接続位置・高さ</div>
             <div class="align-buttons" role="group" aria-label="接続位置">
@@ -163,9 +182,9 @@
 
             <div class="sub-section-title">斜め接続（振れ角：0°＝直角 / +時計回り / −反時計回り）</div>
             <div class="angle-row">
-              <input type="range" id="side-angle-range" min="-45" max="45" step="1" />
+              <input type="range" id="side-angle-range" min="-45" max="45" step="1" aria-label="振れ角スライダー" />
               <div class="angle-num-wrap">
-                <input type="number" id="side-angle" min="-60" max="60" step="1" />
+                <input type="number" id="side-angle" min="-60" max="60" step="1" aria-label="振れ角数値" />
                 <span>°</span>
               </div>
             </div>
@@ -177,21 +196,43 @@
               <button type="button" class="chip-btn" data-angle="30">+30°</button>
             </div>
             <div id="side-angle-calc" class="hint angle-calc"></div>
+
+            <div class="copy-bar">
+              <button type="button" id="btn-copy-opposite" class="btn-soft">反対面へコピー</button>
+              <button type="button" id="btn-copy-all" class="btn-soft">全4面へ統一コピー</button>
+            </div>
           </div>
         </div>
       </section>
+
+      <details class="card card-details" id="meta-details">
+        <summary class="card-summary">
+          <span>3. 図面タイトル・現場名メモ</span>
+          <span class="summary-meta" id="meta-summary">編集</span>
+        </summary>
+        <div class="details-body form-grid-1">
+          <label class="field">
+            <span>図面タイトル</span>
+            <input type="text" id="input-title" placeholder="例：溜桝（雨水桝）5面図" />
+          </label>
+          <label class="field">
+            <span>現場名・備考（図面枠に表示）</span>
+            <input type="text" id="input-note" placeholder="例：〇〇地区側溝改修工事 桝No.1" />
+          </label>
+        </div>
+      </details>
     </aside>
 
     <!-- 右：プレビュー＆仕様一覧（印刷対象） -->
-    <section class="preview-panel">
-      <div id="warnings-container" class="warnings-container no-print"></div>
+    <section class="preview-panel" id="preview-section">
+      <div id="warnings-container" class="warnings-container no-print" aria-live="polite"></div>
 
       <div class="preview-toolbar no-print">
-        <span class="toolbar-info">中央：平面図 ／ 四方：各側面図（単位：mm）</span>
+        <span class="toolbar-info">中央：平面図 ／ 四方：各側面図（面クリックで編集切替・単位 mm）</span>
         <div class="zoom-controls">
-          <button type="button" id="btn-zoom-out" class="btn-mini">－</button>
+          <button type="button" id="btn-zoom-out" class="btn-mini" aria-label="縮小">－</button>
           <button type="button" id="btn-zoom-fit" class="btn-mini">全体表示</button>
-          <button type="button" id="btn-zoom-in" class="btn-mini">＋</button>
+          <button type="button" id="btn-zoom-in" class="btn-mini" aria-label="拡大">＋</button>
           <span id="zoom-label" class="zoom-label">100%</span>
         </div>
       </div>
@@ -200,7 +241,7 @@
         <div class="svg-stage" id="svg-stage"></div>
       </div>
 
-      <div class="spec-sheet">
+      <div class="spec-sheet" id="spec-section">
         <h3 class="spec-sheet-title">図面仕様一覧表</h3>
         <div class="spec-table-wrap">
           <table class="spec-table" id="spec-table">
@@ -220,7 +261,10 @@
     </section>
   </main>
 
-  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast no-print" role="status" aria-live="polite">
+    <span id="toast-message"></span>
+    <button type="button" id="toast-undo-btn" class="toast-action" hidden>元に戻す</button>
+  </div>
 
   <script src="js/catalog.js"></script>
   <script src="js/geometry.js"></script>

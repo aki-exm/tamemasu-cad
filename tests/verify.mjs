@@ -123,8 +123,14 @@ test('SVG 5面図レンダリング検証（NaN/undefinedなし・全5面出力�
   assert.ok(svg.includes('id="view-bottom"'), '下側面あり');
   assert.ok(svg.includes('id="view-left"'), '左側面あり');
   assert.ok(svg.includes('diag-inner-opening'), '斜め内壁破線あり');
+  assert.ok(!svg.includes('class="active-view-halo"'), '出力SVGには編集中ハイライト要素を含めない');
+  assert.ok(!svg.includes('【編集中】'), '出力SVGには編集中ラベルを含めない');
   assert.ok(!svg.includes('NaN'), 'NaNなし');
   assert.ok(!svg.includes('undefined'), 'undefinedなし');
+
+  const previewSvg = renderer.renderSVG(model, { includeStamp: true, activeSide: 'top' });
+  assert.ok(previewSvg.includes('class="active-view-halo"'), 'プレビューSVGでは選択中面をハイライト');
+  assert.ok(previewSvg.includes('data-side="top"'), 'クリック切替用data-side属性あり');
 });
 
 test('AutoCAD R12 (AC1009) DXF 出力の構造・ASCII互換性検証', () => {

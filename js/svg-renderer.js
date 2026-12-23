@@ -219,7 +219,7 @@
     return parts.join('\n');
   }
 
-  function renderSideView(model, sideMeta) {
+  function renderSideView(model, sideMeta, activeSide) {
     var key = sideMeta.key;
     var basin = model.basin;
     var s = model.sides[key];
@@ -229,10 +229,18 @@
     var w = v.w;
     var h = v.h;
     var t = basin.wallT;
+    var isActive = activeSide === key;
 
     var parts = [
-      '<g id="view-' + key + '">',
-      textEl(ox + w / 2, oy - 135, sideMeta.label, 'view-title', ' text-anchor="middle"'),
+      '<g id="view-' + key + '" class="clickable-view' + (isActive ? ' is-active-view' : '') + '" data-side="' + key + '">'
+    ];
+
+    if (isActive) {
+      parts.push(rectEl(ox - 110, oy - 180, w + 220, h + 365, 'active-view-halo'));
+    }
+
+    parts.push(
+      '<text x="' + f(ox + w / 2) + '" y="' + f(oy - 135) + '" class="' + (isActive ? 'view-title view-title-active' : 'view-title') + '" text-anchor="middle">' + esc(sideMeta.label) + (isActive ? '<tspan class="active-badge">【編集中】</tspan>' : '') + '</text>',
       textEl(ox, oy - 14, '◀ ' + sideMeta.leftEdgeLabel, 'edge-tag', ' text-anchor="start"'),
       textEl(ox + w, oy - 14, sideMeta.rightEdgeLabel + ' ▶', 'edge-tag', ' text-anchor="end"'),
       rectEl(ox, oy, w, h, 'side-body-fill'),
@@ -240,7 +248,7 @@
       lineEl(ox + t, oy, ox + t, oy + basin.innerH, 'hidden-line'),
       lineEl(ox + w - t, oy, ox + w - t, oy + basin.innerH, 'hidden-line'),
       lineEl(ox + t, oy + basin.innerH, ox + w - t, oy + basin.innerH, 'hidden-line')
-    ];
+    );
 
     if (s.enabled) {
       parts.push(renderSideOpening(basin, s, ox, oy, w, h));
@@ -319,6 +327,8 @@
     '.dim-tick { stroke: #0f172a; stroke-width: 3.5; }',
     '.dim-text { fill: #0f172a; font-weight: 600; }',
     '.view-title { fill: #0f172a; font-size: 46px; font-weight: 700; }',
+    '.view-title-active { fill: #0369a1; }',
+    '.active-view-halo { fill: #f0f9ff; fill-opacity: 0.42; stroke: #0284c7; stroke-width: 4; stroke-dasharray: 22,12; rx: 24; ry: 24; }',
     '.plan-center-title { fill: #0f172a; font-size: 42px; font-weight: 700; }',
     '.plan-center-sub { fill: #334155; font-size: 30px; font-weight: 600; }',
     '.face-tag { fill: #1e293b; font-size: 28px; font-weight: 700; }',
@@ -363,7 +373,7 @@
     ];
 
     for (var i = 0; i < sideMetaList.length; i++) {
-      body.push(renderSideView(model, sideMetaList[i]));
+      body.push(renderSideView(model, sideMetaList[i], opts.activeSide || null));
     }
     if (opts.includeStamp !== false) {
       body.push(renderTitleStamp(model, sheetW, sheetH));
