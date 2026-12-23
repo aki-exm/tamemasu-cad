@@ -444,38 +444,41 @@
     });
 
     $('side-angle-range').addEventListener('input', function (e) {
-      var deg = Number(e.target.value) || 0;
-      state.sides[activeSide].angleDeg = deg;
-      $('side-angle').value = deg;
-      renderAll();
+      setActiveAngle(Number(e.target.value) || 0, true);
     });
     $('side-angle').addEventListener('input', function (e) {
       var deg = Number(e.target.value);
       if (!Number.isFinite(deg)) return;
-      deg = Math.max(-60, Math.min(60, deg));
-      state.sides[activeSide].angleDeg = deg;
-      $('side-angle-range').value = Math.max(-45, Math.min(45, deg));
-      renderAll();
+      setActiveAngle(deg, false);
     });
     document.querySelectorAll('.chip-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        state.sides[activeSide].angleDeg = Number(btn.getAttribute('data-angle')) || 0;
-        syncSideInputs();
-        renderAll();
+        setActiveAngle(Number(btn.getAttribute('data-angle')) || 0, true);
       });
     });
 
     $('btn-copy-opposite').addEventListener('click', function () {
       var oppKey = OPPOSITE_SIDE[activeSide];
-      var srcLabel = getSideMeta(activeSide).shortLabel;
-      var oppLabel = getSideMeta(oppKey).shortLabel;
-      copyActiveSideTo([oppKey], srcLabel + ' の設定を ' + oppLabel + ' へコピーしました');
+      copyActiveSideTo([oppKey], getSideMeta(activeSide).shortLabel + ' の設定を ' + getSideMeta(oppKey).shortLabel + ' へコピーしました');
     });
 
     $('btn-copy-all').addEventListener('click', function () {
-      var others = ['top', 'right', 'bottom', 'left'].filter(function (k) { return k !== activeSide; });
+      var others = Object.keys(OPPOSITE_SIDE).filter(function (k) { return k !== activeSide; });
       copyActiveSideTo(others, getSideMeta(activeSide).shortLabel + ' の設定を全4面へ反映しました');
     });
+  }
+
+  function setActiveAngle(rawDeg, syncNumericInput) {
+    var deg = Math.max(-60, Math.min(60, rawDeg));
+    state.sides[activeSide].angleDeg = deg;
+    $('side-angle-range').value = Math.max(-45, Math.min(45, deg));
+    if (syncNumericInput) $('side-angle').value = deg;
+    renderAll();
+  }
+
+  function notifyExport(message) {
+    var suffix = hasBlockingErrors() ? '（※要修正エラーあり）' : '';
+    showToast(message + suffix);
   }
 
   function bindActionEvents() {
@@ -484,24 +487,20 @@
     $('btn-zoom-fit').addEventListener('click', function () { zoomPct = 100; applyZoom(); });
 
     $('btn-export-pdf').addEventListener('click', function () {
-      var warn = hasBlockingErrors() ? '（※要修正エラーあり）' : '';
-      showToast('印刷画面を開きます。「PDFとして保存」を選択してください' + warn);
+      notifyExport('印刷画面を開きます。「PDFとして保存」を選択してください');
       setTimeout(function () { exporters.exportPDF(); }, 120);
     });
     $('btn-export-png').addEventListener('click', function () {
-      var warn = hasBlockingErrors() ? '（※要修正エラーあり）' : '';
-      showToast('PNG画像を生成しています...' + warn);
+      notifyExport('PNG画像を生成しています...');
       exporters.exportPNG(currentModel, showToast);
     });
     $('btn-export-svg').addEventListener('click', function () {
-      var warn = hasBlockingErrors() ? '（※要修正エラーあり）' : '';
       exporters.exportSVG(currentModel);
-      showToast('SVGファイルを保存しました' + warn);
+      notifyExport('SVGファイルを保存しました');
     });
     $('btn-export-dxf').addEventListener('click', function () {
-      var warn = hasBlockingErrors() ? '（※要修正エラーあり）' : '';
       exporters.exportDXF(currentModel);
-      showToast('AutoCAD対応DXF（1:1 mm）を保存しました' + warn);
+      notifyExport('AutoCAD対応DXF（1:1 mm）を保存しました');
     });
 
     $('btn-reset').addEventListener('click', function () {
