@@ -4,7 +4,7 @@
 
   var STORAGE_KEY = 'tamemasu-cad-state-v1';
   var ALIGN_LABELS = { center: '中央揃え', left: '左端揃え', right: '右端揃え' };
-  var REF_LABELS = { outer: '外形基準', inner: '内壁基準' };
+  var REF_LABELS = { outer: '外側揃え', inner: '内壁揃え' };
   var OPPOSITE_SIDE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
   var BASIN_DIM_FIELDS = ['innerW', 'innerD', 'wallT', 'innerH', 'bottomT'];
   var SIDE_DIM_FIELDS = ['outerW', 'innerW', 'outerH', 'innerH', 'lidT', 'bottomT'];
@@ -68,8 +68,8 @@
       projectNote: '',
       basin: basin,
       sides: {
-        top: makeSideFromPreset('jis-u300b', { enabled: true, align: 'left', angleDeg: 20 }),
-        right: makeSideFromPreset('fpu-300x300', { enabled: true, align: 'center', angleDeg: 0 }),
+        top: makeSideFromPreset('jis-u300b', { enabled: true, align: 'left', angleDeg: 0 }),
+        right: makeSideFromPreset('fpu-300x300', { enabled: true, align: 'center', angleDeg: 10 }),
         bottom: makeSideFromPreset('fpu-300x300', { enabled: false }),
         left: makeSideFromPreset('fpu-300x300', { enabled: true, align: 'center', angleDeg: 0 })
       }

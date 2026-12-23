@@ -92,6 +92,8 @@
       });
     }
 
+    var isIntentionalFlush = side.alignRef === 'outer' && (side.align === 'left' || side.align === 'right');
+
     if (m.outerLeft < -0.5 || m.outerRight > m.faceOuterW + 0.5) {
       warnings.push({
         level: 'error',
@@ -104,7 +106,7 @@
         side: key,
         message: faceName + '：斜め貫通（' + side.angleDeg + '°）により内壁側で桝の外幅からはみ出しています。'
       });
-    } else if (m.envelopeLeft < wallT - 0.5 || m.envelopeRight > m.faceOuterW - wallT + 0.5) {
+    } else if (!isIntentionalFlush && (m.envelopeLeft < wallT - 0.5 || m.envelopeRight > m.faceOuterW - wallT + 0.5)) {
       warnings.push({
         level: 'warn',
         side: key,
@@ -229,13 +231,18 @@
 
     var projOuterW = side.outerW / cosA;
     var projInnerW = side.innerW / cosA;
-    var refW = side.alignRef === 'inner' ? projInnerW : projOuterW;
 
+    // alignRef='outer': align outermost edge of gutter flush with outermost edge of basin (0 / faceOuterW)
+    // alignRef='inner': align inner water channel edge flush with basin inner wall (wallT / wallT + faceInnerW)
     var uOuterCenter = faceOuterW / 2 + side.offset;
     if (side.align === 'left') {
-      uOuterCenter = wallT + refW / 2 + side.offset;
+      uOuterCenter = side.alignRef === 'inner'
+        ? (wallT + projInnerW / 2 + side.offset)
+        : (projOuterW / 2 + side.offset);
     } else if (side.align === 'right') {
-      uOuterCenter = wallT + faceInnerW - refW / 2 + side.offset;
+      uOuterCenter = side.alignRef === 'inner'
+        ? (wallT + faceInnerW - projInnerW / 2 + side.offset)
+        : (faceOuterW - projOuterW / 2 + side.offset);
     }
 
     var outerLeft = uOuterCenter - projOuterW / 2;

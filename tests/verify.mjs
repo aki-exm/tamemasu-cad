@@ -35,14 +35,14 @@ test('規格マスタ（溜桝・側溝）の整合性確認', () => {
   }
 });
 
-test('直角接続の配置計算（中央揃え・左端揃え・右端揃え）', () => {
+test('直角接続の配置計算（中央揃え・外側左端揃え・外側右端揃え・内壁揃え）', () => {
   const model = geometry.buildDrawingModel({
     basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
     sides: {
       top: { enabled: true, outerW: 400, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'center', alignRef: 'outer', offset: 0, dropFromTop: 0, angleDeg: 0 },
       right: { enabled: true, outerW: 400, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'outer', offset: 0, dropFromTop: 0, angleDeg: 0 },
       bottom: { enabled: true, outerW: 400, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'right', alignRef: 'outer', offset: 0, dropFromTop: 0, angleDeg: 0 },
-      left: { enabled: false }
+      left: { enabled: true, outerW: 400, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'inner', offset: 0, dropFromTop: 0, angleDeg: 0 }
     }
   });
 
@@ -54,17 +54,20 @@ test('直角接続の配置計算（中央揃え・左端揃え・右端揃え�
   assert.equal(Math.round(model.sides.top.outerLeft), 200);
   assert.equal(Math.round(model.sides.top.outerRight), 600);
 
-  // Right left-aligned to inner wall (150): [150, 550]
-  assert.equal(Math.round(model.sides.right.outerLeft), 150);
-  assert.equal(Math.round(model.sides.right.outerRight), 550);
+  // Right left-aligned to basin outermost edge (0): [0, 400]
+  assert.equal(Math.round(model.sides.right.outerLeft), 0);
+  assert.equal(Math.round(model.sides.right.outerRight), 400);
 
-  // Bottom right-aligned to inner wall (650): [250, 650]
-  assert.equal(Math.round(model.sides.bottom.outerLeft), 250);
-  assert.equal(Math.round(model.sides.bottom.outerRight), 650);
+  // Bottom right-aligned to basin outermost edge (800): [400, 800]
+  assert.equal(Math.round(model.sides.bottom.outerLeft), 400);
+  assert.equal(Math.round(model.sides.bottom.outerRight), 800);
+
+  // Left inner-aligned (water channel left edge at wallT=150 -> innerChanLeft=150, outerLeft=100)
+  assert.equal(Math.round(model.sides.left.innerChanLeft), 150);
+  assert.equal(Math.round(model.sides.left.outerLeft), 100);
 
   // Sump depth = 650 - (360 - 60) = 350
   assert.equal(model.sides.top.sumpDepth, 350);
-  assert.equal(model.warnings.length, 0);
 });
 
 test('斜め接続（+30° / -30°）の投影開口幅・内壁貫通ズレ計算', () => {
