@@ -159,8 +159,8 @@
             </div>
 
             <div class="form-grid-2">
-              <label class="field">
-                <span>端揃えの基準</span>
+              <label class="field" id="side-alignRef-field">
+                <span id="side-alignRef-label">端揃えの基準</span>
                 <select id="side-alignRef">
                   <option value="outer">桝と側溝の外側を揃える（ツライチ）</option>
                   <option value="inner">水路内壁を桝内壁に揃える</option>
@@ -228,13 +228,21 @@
       <div id="warnings-container" class="warnings-container no-print" aria-live="polite"></div>
 
       <div class="preview-toolbar no-print">
-        <span class="toolbar-info">中央：平面図 ／ 四方：各側面図（面クリックで編集切替・単位 mm）</span>
+        <span class="toolbar-info">中央：平面図 ／ 四方：各側面図（面クリックで編集切替・拡大時はドラッグ移動／ダブルクリックで全体表示）</span>
         <div class="zoom-controls">
           <button type="button" id="btn-zoom-out" class="btn-mini" aria-label="縮小">－</button>
           <button type="button" id="btn-zoom-fit" class="btn-mini">全体表示</button>
           <button type="button" id="btn-zoom-in" class="btn-mini" aria-label="拡大">＋</button>
           <span id="zoom-label" class="zoom-label">100%</span>
         </div>
+      </div>
+
+      <div class="drawing-legend no-print" aria-label="図面の凡例">
+        <span class="legend-item"><i class="swatch swatch-outer"></i>側溝外形（外壁突き当て）</span>
+        <span class="legend-item"><i class="swatch swatch-water"></i>外壁水路開口</span>
+        <span class="legend-item"><i class="swatch swatch-taper"></i>内壁側 摺付・斜め開口</span>
+        <span class="legend-item"><i class="swatch swatch-hidden"></i>桝内壁・底版</span>
+        <span class="legend-item"><i class="swatch swatch-center"></i>中心線</span>
       </div>
 
       <div class="canvas-wrapper" id="canvas-wrapper">

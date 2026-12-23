@@ -287,6 +287,10 @@ select:focus-visible {
   color: var(--text-muted);
 }
 
+.field.is-muted {
+  opacity: 0.55;
+}
+
 .field input[type="text"],
 .field input[type="number"],
 .field select {
@@ -687,6 +691,71 @@ select:focus-visible {
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
 }
 
+.canvas-wrapper.is-pannable {
+  cursor: grab;
+}
+
+.canvas-wrapper.is-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Drawing Legend */
+.drawing-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 7px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 11px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.swatch-outer {
+  background: #e0f2fe;
+  border: 2px solid #0369a1;
+}
+
+.swatch-water {
+  background: #7dd3fc;
+  border: 2px solid #0284c7;
+}
+
+.swatch-taper {
+  background: #fef3c7;
+  border: 2px dashed #d97706;
+}
+
+.swatch-hidden {
+  background: transparent;
+  border-top: 2px dashed #64748b;
+  height: 0;
+}
+
+.swatch-center {
+  background: transparent;
+  border-top: 2px dashed #dc2626;
+  height: 0;
+}
+
 .svg-stage {
   width: 100%;
   transition: width 0.12s ease;
@@ -751,6 +820,25 @@ select:focus-visible {
 
 .spec-table tr.is-off td {
   color: #94a3b8;
+}
+
+.spec-table tr.spec-side-row {
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.spec-table tr.spec-side-row:hover td {
+  background: #f8fafc;
+}
+
+.spec-table tr.spec-side-row.is-active-side td {
+  background: #e0f2fe;
+  color: #0f172a;
+}
+
+.spec-table tr.spec-side-row.is-active-side td:first-child {
+  font-weight: 700;
+  color: var(--primary);
 }
 
 /* Toast with optional Undo action */
@@ -921,5 +1009,10 @@ select:focus-visible {
   .spec-table th,
   .spec-table td {
     padding: 3px 5px;
+  }
+  .spec-table tr.spec-side-row.is-active-side td {
+    background: transparent !important;
+    color: inherit !important;
+    font-weight: normal !important;
   }
 }

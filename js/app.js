@@ -125,6 +125,7 @@
   var currentModel = null;
   var toastTimer = null;
   var undoSnapshot = null;
+  var didPanCanvas = false;
 
   function $(id) {
     return document.getElementById(id);
@@ -194,6 +195,10 @@
     $('side-label').value = s.label || '';
     SIDE_DIM_FIELDS.forEach(function (f) { $('side-' + f).value = s[f]; });
     $('side-alignRef').value = s.alignRef || 'outer';
+    var isCenter = s.align === 'center';
+    $('side-alignRef').disabled = isCenter;
+    $('side-alignRef-field').classList.toggle('is-muted', isCenter);
+    $('side-alignRef-label').textContent = isCenter ? '端揃えの基準（端揃え時のみ有効）' : '端揃えの基準';
     $('side-offset').value = s.offset || 0;
     $('side-dropFromTop').value = s.dropFromTop || 0;
     $('side-angle').value = s.angleDeg || 0;
@@ -206,7 +211,10 @@
     $('btn-copy-opposite').textContent = '反対面（' + oppMeta.shortLabel + '）へコピー';
 
     document.querySelectorAll('.align-btn').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-align') === s.align);
+      var alignVal = btn.getAttribute('data-align');
+      btn.classList.toggle('active', alignVal === s.align);
+      if (alignVal === 'left') btn.textContent = '左端（' + meta.leftEdgeLabel + '）';
+      if (alignVal === 'right') btn.textContent = '右端（' + meta.rightEdgeLabel + '）';
     });
     document.querySelectorAll('.side-tab').forEach(function (btn) {
       var selected = btn.getAttribute('data-side') === activeSide;
@@ -221,6 +229,9 @@
     syncSideInputs();
     renderPreviewSvg();
     updateComputedDisplays(currentModel);
+    document.querySelectorAll('#spec-table-body tr[data-side]').forEach(function (tr) {
+      tr.classList.toggle('is-active-side', tr.getAttribute('data-side') === activeSide);
+    });
     if (scrollToEditor) {
       var card = $('side-config-card');
       if (card && typeof card.scrollIntoView === 'function') {
@@ -289,8 +300,9 @@
 
     catalog.SIDE_META.forEach(function (m) {
       var s = model.sides[m.key];
+      var activeCls = m.key === activeSide ? ' is-active-side' : '';
       if (!s.enabled) {
-        rows.push('<tr class="is-off"><td>' + escapeHtml(m.label) + '</td><td>接続なし</td><td>-</td><td>-</td><td>-</td></tr>');
+        rows.push('<tr class="spec-side-row is-off' + activeCls + '" data-side="' + m.key + '" tabindex="0"><td>' + escapeHtml(m.label) + '</td><td>接続なし</td><td>-</td><td>-</td><td>-</td></tr>');
         return;
       }
       var c = s.config;
@@ -303,7 +315,7 @@
       var openText = '水路開口 ' + r1(s.projInnerW) + 'mm' + taperPart + ' / 下げ ' + r1(c.dropFromTop) + ' / 泥だめ ' + r1(s.sumpDepth) + 'mm';
 
       rows.push(
-        '<tr>' +
+        '<tr class="spec-side-row' + activeCls + '" data-side="' + m.key + '" tabindex="0">' +
           '<td>' + escapeHtml(m.label) + '</td>' +
           '<td>' + escapeHtml(c.label) + '</td>' +
           '<td>外 ' + r1(c.outerW) + '×' + r1(c.outerH) + '（内 ' + r1(c.innerW) + '×' + r1(c.innerH) + '）</td>' +
@@ -349,6 +361,7 @@
   function applyZoom() {
     $('svg-stage').style.width = zoomPct + '%';
     $('zoom-label').textContent = zoomPct + '%';
+    $('canvas-wrapper').classList.toggle('is-pannable', zoomPct > 100);
   }
 
   function renderPreviewSvg() {
@@ -426,6 +439,10 @@
 
     // Click any side view in the SVG preview to switch active tab
     $('svg-stage').addEventListener('click', function (e) {
+      if (didPanCanvas) {
+        didPanCanvas = false;
+        return;
+      }
       var target = e.target && e.target.closest ? e.target.closest('[data-side]') : null;
       if (!target) return;
       var key = target.getAttribute('data-side');
@@ -433,6 +450,55 @@
         selectSide(key, false);
         showToast(getSideMeta(key).label + ' を選択しました');
       }
+    });
+
+    // Click or press Enter/Space on spec table row to switch editing face
+    function handleSpecRowSelect(e) {
+      var row = e.target && e.target.closest ? e.target.closest('tr[data-side]') : null;
+      if (!row) return;
+      var key = row.getAttribute('data-side');
+      if (key) {
+        selectSide(key, true);
+        showToast(getSideMeta(key).label + ' を選択しました');
+      }
+    }
+    $('spec-table-body').addEventListener('click', handleSpecRowSelect);
+    $('spec-table-body').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleSpecRowSelect(e);
+      }
+    });
+
+    // Drag-to-pan when zoomed in + double-click to reset zoom to 100%
+    var wrapper = $('canvas-wrapper');
+    var panState = null;
+    wrapper.addEventListener('mousedown', function (e) {
+      if (zoomPct <= 100 || e.button !== 0) return;
+      panState = { x: e.clientX, y: e.clientY, left: wrapper.scrollLeft, top: wrapper.scrollTop };
+      didPanCanvas = false;
+      wrapper.classList.add('is-panning');
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!panState) return;
+      var dx = e.clientX - panState.x;
+      var dy = e.clientY - panState.y;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+        didPanCanvas = true;
+      }
+      wrapper.scrollLeft = panState.left - dx;
+      wrapper.scrollTop = panState.top - dy;
+    });
+    window.addEventListener('mouseup', function () {
+      if (!panState) return;
+      panState = null;
+      wrapper.classList.remove('is-panning');
+    });
+    wrapper.addEventListener('dblclick', function () {
+      if (zoomPct === 100) return;
+      zoomPct = 100;
+      applyZoom();
+      showToast('全体表示（100%）に戻しました');
     });
 
     $('side-enabled').addEventListener('change', function (e) {
