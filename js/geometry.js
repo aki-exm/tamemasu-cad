@@ -468,32 +468,29 @@
     }
 
     var req = rawScale == null ? 'auto-std' : rawScale;
+    var base = {
+      paperSize: paperKey,
+      paperLabel: paper.label,
+      cssPageSize: paper.cssSize,
+      requestedScale: req,
+      recommendedScale: bestStd,
+      maxWmm: paper.maxW,
+      maxHmm: paper.maxH
+    };
+
     if (req === 'fit') {
-      return {
-        paperSize: paperKey,
-        paperLabel: paper.label,
-        cssPageSize: paper.cssSize,
-        requestedScale: 'fit',
+      return Object.assign(base, {
         mode: 'fit',
         scaleDenom: null,
         scaleText: 'NON SCALE',
-        recommendedScale: bestStd,
         printWmm: null,
         printHmm: null,
-        maxWmm: paper.maxW,
-        maxHmm: paper.maxH,
         fitsPaper: true
-      };
+      });
     }
 
-    var denom = bestStd;
-    if (req !== 'auto-std') {
-      var parsed = Number(req);
-      if (Number.isFinite(parsed) && parsed > 0) {
-        denom = parsed;
-      }
-    }
-
+    var parsed = req === 'auto-std' ? NaN : Number(req);
+    var denom = (Number.isFinite(parsed) && parsed > 0) ? parsed : bestStd;
     var printWmm = round1(sheetW / denom);
     var printHmm = round1(sheetH / denom);
     var fitsPaper = (sheetW / denom <= paper.maxW + 0.5) && (sheetH / denom <= paper.maxH + 0.5);
@@ -506,21 +503,15 @@
       });
     }
 
-    return {
-      paperSize: paperKey,
-      paperLabel: paper.label,
-      cssPageSize: paper.cssSize,
+    return Object.assign(base, {
       requestedScale: req === 'auto-std' ? 'auto-std' : denom,
       mode: 'scaled',
       scaleDenom: denom,
       scaleText: 'S=1/' + denom,
-      recommendedScale: bestStd,
       printWmm: printWmm,
       printHmm: printHmm,
-      maxWmm: paper.maxW,
-      maxHmm: paper.maxH,
       fitsPaper: fitsPaper
-    };
+    });
   }
 
   function sideGap(side) {
