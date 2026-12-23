@@ -5,6 +5,12 @@
   var Tamemasu = global.Tamemasu = global.Tamemasu || {};
 
   var SIDE_KEYS = ['top', 'right', 'bottom', 'left'];
+  var STAMP_BAND_H = 230;
+  var STD_SCALES = [10, 15, 20, 25, 30, 40, 50, 100];
+  var PAPER_BOUNDS = {
+    A4: { label: 'A4横', cssSize: 'A4 landscape', maxW: 281, maxH: 146 },
+    A3: { label: 'A3横', cssSize: 'A3 landscape', maxW: 404, maxH: 230 }
+  };
   var SIDE_NAMES = {
     top: '上側面（A面）',
     right: '右側面（B面）',
@@ -449,6 +455,74 @@
     }
   }
 
+  function resolvePrintSpec(sheetW, sheetH, rawPaper, rawScale, warnings) {
+    var paperKey = rawPaper === 'A3' ? 'A3' : 'A4';
+    var paper = PAPER_BOUNDS[paperKey];
+    var bestStd = STD_SCALES[STD_SCALES.length - 1];
+    for (var i = 0; i < STD_SCALES.length; i++) {
+      var cand = STD_SCALES[i];
+      if (sheetW / cand <= paper.maxW + 0.05 && sheetH / cand <= paper.maxH + 0.05) {
+        bestStd = cand;
+        break;
+      }
+    }
+
+    var req = rawScale == null ? 'auto-std' : rawScale;
+    if (req === 'fit') {
+      return {
+        paperSize: paperKey,
+        paperLabel: paper.label,
+        cssPageSize: paper.cssSize,
+        requestedScale: 'fit',
+        mode: 'fit',
+        scaleDenom: null,
+        scaleText: 'NON SCALE',
+        recommendedScale: bestStd,
+        printWmm: null,
+        printHmm: null,
+        maxWmm: paper.maxW,
+        maxHmm: paper.maxH,
+        fitsPaper: true
+      };
+    }
+
+    var denom = bestStd;
+    if (req !== 'auto-std') {
+      var parsed = Number(req);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        denom = parsed;
+      }
+    }
+
+    var printWmm = round1(sheetW / denom);
+    var printHmm = round1(sheetH / denom);
+    var fitsPaper = (sheetW / denom <= paper.maxW + 0.5) && (sheetH / denom <= paper.maxH + 0.5);
+
+    if (!fitsPaper && warnings) {
+      warnings.push({
+        level: 'warn',
+        side: 'top',
+        message: 'PDF縮尺 1/' + denom + ' では ' + paper.label + ' の印刷枠（' + paper.maxW + '×' + paper.maxH + 'mm）に収まりません（必要 ' + printWmm + '×' + printHmm + 'mm）。1/' + bestStd + ' 以下または A3横 をお選びください。'
+      });
+    }
+
+    return {
+      paperSize: paperKey,
+      paperLabel: paper.label,
+      cssPageSize: paper.cssSize,
+      requestedScale: req === 'auto-std' ? 'auto-std' : denom,
+      mode: 'scaled',
+      scaleDenom: denom,
+      scaleText: 'S=1/' + denom,
+      recommendedScale: bestStd,
+      printWmm: printWmm,
+      printHmm: printHmm,
+      maxWmm: paper.maxW,
+      maxHmm: paper.maxH,
+      fitsPaper: fitsPaper
+    };
+  }
+
   function sideGap(side) {
     var reach = side.enabled ? side.maxReach : 0;
     return Math.max(320, reach + 260);
@@ -491,15 +565,24 @@
     var rightView = { x: planX + basin.outerW + gapRight, y: sideY, w: basin.outerD, h: basin.totalH };
     var planView = { x: planX, y: planY, w: basin.outerW, h: basin.outerD };
 
+    var totalWidth = rightView.x + rightView.w + marginRight;
+    var totalHeight = Math.max(bottomView.y + bottomView.h, leftView.y + leftView.h) + marginBottom;
+    var sheetWidth = totalWidth;
+    var sheetHeight = totalHeight + STAMP_BAND_H;
+    var printSpec = resolvePrintSpec(sheetWidth, sheetHeight, state && state.paperSize, state && state.printScale, warnings);
+
     return {
       title: (state && state.title) || '溜桝（雨水桝）5面図',
       projectNote: (state && state.projectNote) || '',
       basin: basin,
       sides: sides,
       warnings: warnings,
+      printSpec: printSpec,
       layout: {
-        totalWidth: rightView.x + rightView.w + marginRight,
-        totalHeight: Math.max(bottomView.y + bottomView.h, leftView.y + leftView.h) + marginBottom,
+        totalWidth: totalWidth,
+        totalHeight: totalHeight,
+        sheetWidth: sheetWidth,
+        sheetHeight: sheetHeight,
         plan: planView,
         top: topView,
         right: rightView,
@@ -511,6 +594,8 @@
 
   Tamemasu.geometry = {
     buildDrawingModel: buildDrawingModel,
+    resolvePrintSpec: resolvePrintSpec,
+    STD_SCALES: STD_SCALES,
     round1: round1
   };
 

@@ -330,4 +330,46 @@ test('外側端揃え時の壁内平行斜め摺り付け（水路幅維持・�
   assert.ok(steepModel.warnings.some((w) => w.level === 'warn' && w.message.includes('絞り込んでいます')));
 });
 
+test('PDF出力の定型縮尺計算・A4/A3収まり判定・表題枠/DXF反映', () => {
+  const baseState = {
+    basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
+    sides: {
+      top: { enabled: true, presetId: 'fs-300x300', outerW: 410, innerW: 300, outerH: 500, innerH: 300, lidT: 120, bottomT: 80, align: 'left', alignRef: 'outer', angleDeg: 0 },
+      right: { enabled: true, presetId: 'reborn-300x300', outerW: 500, innerW: 300, outerH: 445, innerH: 300, lidT: 145, bottomT: 0, align: 'center', angleDeg: 0 },
+      bottom: { enabled: false },
+      left: { enabled: false }
+    }
+  };
+
+  // Auto standard scale on A4
+  const autoA4 = geometry.buildDrawingModel({ ...baseState, paperSize: 'A4', printScale: 'auto-std' });
+  assert.equal(autoA4.printSpec.mode, 'scaled');
+  assert.equal(autoA4.printSpec.fitsPaper, true, '自動定型縮尺はA4に収まること');
+  assert.ok(geometry.STD_SCALES.includes(autoA4.printSpec.scaleDenom), '定型縮尺であること');
+  const svgA4 = renderer.renderSVG(autoA4, { includeStamp: true });
+  assert.ok(svgA4.includes(autoA4.printSpec.scaleText + ' (A4横)'), 'SVG表題枠に縮尺と用紙が表示される');
+
+  // Manual 1/10 on A4 overflows and warns
+  const overA4 = geometry.buildDrawingModel({ ...baseState, paperSize: 'A4', printScale: 10 });
+  assert.equal(overA4.printSpec.fitsPaper, false, '1/10はA4に収まらない');
+  assert.ok(overA4.warnings.some((w) => w.level === 'warn' && w.message.includes('PDF縮尺 1/10')));
+
+  // Manual 1/20 on A3 fits cleanly & appears in DXF title
+  const okA3 = geometry.buildDrawingModel({ ...baseState, paperSize: 'A3', printScale: 20 });
+  assert.equal(okA3.printSpec.fitsPaper, true, '1/20はA3横で収まること');
+  assert.equal(okA3.printSpec.scaleText, 'S=1/20');
+  const dxfA3 = exporters.generateDXF(okA3);
+  assert.ok(dxfA3.includes('PDF S=1/20 A3'), 'DXF表題欄に参考PDF縮尺が含まれる');
+
+  // Fit mode -> NON SCALE
+  const fitA4 = geometry.buildDrawingModel({ ...baseState, paperSize: 'A4', printScale: 'fit' });
+  assert.equal(fitA4.printSpec.mode, 'fit');
+  assert.equal(fitA4.printSpec.scaleText, 'NON SCALE');
+
+  // Saved state fallback
+  const merged = stateUtil.mergeStateWithDefaults({ basin: { innerW: 500 } });
+  assert.equal(merged.paperSize, 'A4');
+  assert.equal(merged.printScale, 'auto-std');
+});
+
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

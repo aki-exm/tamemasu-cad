@@ -66,6 +66,8 @@
     return {
       title: '溜桝（雨水桝）5面図',
       projectNote: '',
+      paperSize: 'A4',
+      printScale: 'auto-std',
       basin: basin,
       sides: {
         top: makeSideFromPreset('fs-300x300', { enabled: true, align: 'left', angleDeg: 0 }),
@@ -89,6 +91,8 @@
     var merged = {
       title: typeof parsed.title === 'string' ? parsed.title : def.title,
       projectNote: typeof parsed.projectNote === 'string' ? parsed.projectNote : def.projectNote,
+      paperSize: parsed.paperSize === 'A3' ? 'A3' : 'A4',
+      printScale: parsed.printScale != null ? parsed.printScale : def.printScale,
       basin: Object.assign({}, def.basin, parsed.basin && typeof parsed.basin === 'object' ? parsed.basin : {}),
       sides: {}
     };
@@ -171,6 +175,8 @@
   function syncBasinInputs() {
     $('input-title').value = state.title || '';
     $('input-note').value = state.projectNote || '';
+    $('print-paper').value = state.paperSize || 'A4';
+    $('print-scale').value = String(state.printScale != null ? state.printScale : 'auto-std');
     $('basin-preset').value = state.basin.presetId || 'custom';
     BASIN_DIM_FIELDS.forEach(function (f) { $('basin-' + f).value = state.basin[f]; });
 
@@ -367,6 +373,40 @@
     $('canvas-wrapper').classList.toggle('is-pannable', zoomPct > 100);
   }
 
+  function applyPrintSpec(model) {
+    var ps = model && model.printSpec;
+    if (!ps) return;
+
+    var stage = $('svg-stage');
+    stage.style.setProperty('--print-max-h', ps.maxHmm + 'mm');
+    if (ps.mode === 'scaled') {
+      stage.classList.add('is-scaled-print');
+      stage.style.setProperty('--print-svg-w', ps.printWmm + 'mm');
+      stage.style.setProperty('--print-svg-h', ps.printHmm + 'mm');
+    } else {
+      stage.classList.remove('is-scaled-print');
+      stage.style.removeProperty('--print-svg-w');
+      stage.style.removeProperty('--print-svg-h');
+    }
+
+    var badge = $('print-scale-badge');
+    if (ps.mode === 'scaled') {
+      badge.textContent = ps.scaleText + '（' + ps.printWmm + '×' + ps.printHmm + 'mm）' + (ps.fitsPaper ? '' : ' ⚠用紙超過');
+      badge.classList.toggle('is-overflow', !ps.fitsPaper);
+    } else {
+      badge.textContent = 'NON SCALE（' + ps.paperLabel + 'フィット）';
+      badge.classList.remove('is-overflow');
+    }
+
+    var pageStyle = document.getElementById('dynamic-page-style');
+    if (!pageStyle) {
+      pageStyle = document.createElement('style');
+      pageStyle.id = 'dynamic-page-style';
+      document.head.appendChild(pageStyle);
+    }
+    pageStyle.textContent = '@page { size: ' + ps.cssPageSize + '; margin: 8mm; }';
+  }
+
   function renderPreviewSvg() {
     if (!currentModel) return;
     $('svg-stage').innerHTML = renderer.renderSVG(currentModel, {
@@ -374,6 +414,7 @@
       activeSide: activeSide
     });
     applyZoom();
+    applyPrintSpec(currentModel);
   }
 
   function renderAll() {
@@ -592,9 +633,23 @@
     $('btn-zoom-out').addEventListener('click', function () { zoomPct = Math.max(60, zoomPct - 20); applyZoom(); });
     $('btn-zoom-fit').addEventListener('click', function () { zoomPct = 100; applyZoom(); });
 
+    $('print-paper').addEventListener('change', function (e) {
+      state.paperSize = e.target.value === 'A3' ? 'A3' : 'A4';
+      renderAll();
+    });
+    $('print-scale').addEventListener('change', function (e) {
+      var v = e.target.value;
+      state.printScale = (v === 'auto-std' || v === 'fit') ? v : Number(v);
+      renderAll();
+    });
+
     $('btn-export-pdf').addEventListener('click', function () {
-      notifyExport('印刷画面を開きます。「PDFとして保存」を選択してください');
-      setTimeout(function () { exporters.exportPDF(); }, 120);
+      var ps = currentModel && currentModel.printSpec;
+      var scaleHint = (ps && ps.mode === 'scaled')
+        ? ('「倍率100%（実際のサイズ）」で印刷すると ' + ps.scaleText + '（' + ps.paperLabel + '）で検尺できます')
+        : '印刷画面を開きます。「PDFとして保存」を選択してください';
+      notifyExport(scaleHint);
+      setTimeout(function () { exporters.exportPDF(); }, 150);
     });
     $('btn-export-png').addEventListener('click', function () {
       notifyExport('PNG画像を生成しています...');

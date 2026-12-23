@@ -340,7 +340,9 @@
     var y = sheetH - boxH - 40;
     var today = new Date();
     var dateStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-    var titleText = wrapLines(model.title || '溜桝（雨水桝）5面図', 30, 1)[0];
+    var titleText = wrapLines(model.title || '溜桝（雨水桝）5面図', 26, 1)[0];
+    var ps = model.printSpec;
+    var scaleMeta = ps ? (ps.scaleText + ' (' + ps.paperLabel + ')  /  ') : '';
     var bodyText = wrapLines('溜桝：' + b.label + '（内 ' + fmt(b.innerW) + '×' + fmt(b.innerD) + ' / 外 ' + fmt(b.outerW) + '×' + fmt(b.outerD) + ' / 全高 ' + fmt(b.totalH) + ' / 壁厚 ' + fmt(b.wallT) + '）', 66, 1)[0];
     var noteRaw = model.projectNote ? ('備考：' + model.projectNote) : '※点線＝内壁・底版ライン / 橙破線＝壁内摺付・斜め接続時の内壁側水路開口';
     var noteLines = wrapLines(noteRaw, 70, 2);
@@ -351,7 +353,7 @@
       lineEl(x, y + 60, x + boxW, y + 60, 'stamp-line'),
       lineEl(x, y + 116, x + boxW, y + 116, 'stamp-line'),
       textEl(x + 22, y + 43, titleText, 'stamp-title', ''),
-      textEl(x + boxW - 22, y + 41, '単位: mm  /  ' + dateStr, 'stamp-meta', ' text-anchor="end"'),
+      textEl(x + boxW - 22, y + 41, scaleMeta + '単位: mm  /  ' + dateStr, 'stamp-meta', ' text-anchor="end"'),
       textEl(x + 22, y + 97, bodyText, 'stamp-body', '')
     ];
 

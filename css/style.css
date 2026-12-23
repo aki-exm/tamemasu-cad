@@ -709,6 +709,50 @@ select:focus-visible {
   color: var(--text-muted);
 }
 
+.print-scale-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.inline-select select {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.scale-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: #e0f2fe;
+  color: var(--primary);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scale-badge.is-overflow {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border: 1px solid var(--warn-border);
+}
+
 .zoom-controls {
   display: flex;
   align-items: center;
@@ -1045,12 +1089,22 @@ select:focus-visible {
   }
   .svg-stage {
     width: 100% !important;
-    max-height: 148mm;
+    max-height: var(--print-max-h, 146mm);
   }
   .svg-stage svg {
-    max-height: 148mm;
+    max-height: var(--print-max-h, 146mm);
     width: 100% !important;
     height: auto !important;
+  }
+  .svg-stage.is-scaled-print {
+    width: var(--print-svg-w) !important;
+    max-height: none !important;
+    margin: 0 auto;
+  }
+  .svg-stage.is-scaled-print svg {
+    width: var(--print-svg-w) !important;
+    height: var(--print-svg-h) !important;
+    max-height: none !important;
   }
   .svg-stage .active-view-halo,
   .svg-stage .active-badge {

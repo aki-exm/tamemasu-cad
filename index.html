@@ -254,7 +254,31 @@
       <div id="warnings-container" class="warnings-container no-print" aria-live="polite"></div>
 
       <div class="preview-toolbar no-print">
-        <span class="toolbar-info">中央：平面図 ／ 四方：各側面図（面クリックで編集切替・拡大時はドラッグ移動／ダブルクリックで全体表示）</span>
+        <div class="print-scale-controls">
+          <label class="inline-select">
+            <span>用紙</span>
+            <select id="print-paper" aria-label="PDF用紙サイズ">
+              <option value="A4">A4横</option>
+              <option value="A3">A3横</option>
+            </select>
+          </label>
+          <label class="inline-select">
+            <span>PDF縮尺</span>
+            <select id="print-scale" aria-label="PDF出力縮尺">
+              <option value="auto-std">自動（定型縮尺）</option>
+              <option value="10">1/10</option>
+              <option value="15">1/15</option>
+              <option value="20">1/20</option>
+              <option value="25">1/25</option>
+              <option value="30">1/30</option>
+              <option value="40">1/40</option>
+              <option value="50">1/50</option>
+              <option value="100">1/100</option>
+              <option value="fit">用紙いっぱい (NON SCALE)</option>
+            </select>
+          </label>
+          <span id="print-scale-badge" class="scale-badge">S=1/20</span>
+        </div>
         <div class="zoom-controls">
           <button type="button" id="btn-zoom-out" class="btn-mini" aria-label="縮小">－</button>
           <button type="button" id="btn-zoom-fit" class="btn-mini">全体表示</button>

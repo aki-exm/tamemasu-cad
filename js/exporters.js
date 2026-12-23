@@ -283,7 +283,9 @@
     w.addRect(sx, sy, 920, 180, 'FRAME');
     w.addLine(sx, sy + 60, sx + 920, sy + 60, 'FRAME');
     w.addLine(sx, sy + 120, sx + 920, sy + 120, 'FRAME');
-    w.addText(sx + 20, sy + 42, 32, 'TAMEMASU 5-VIEW DRAWING (UNIT: mm, SCALE 1:1)', 'TEXT', 0);
+    var ps = model.printSpec;
+    var printRef = ps ? (' / PDF ' + ps.scaleText + ' ' + ps.paperSize) : '';
+    w.addText(sx + 20, sy + 42, 30, 'TAMEMASU 5-VIEW (UNIT: mm, CAD 1:1' + printRef + ')', 'TEXT', 0);
     w.addText(sx + 20, sy + 100, 24, 'BASIN IN=' + fmtDim(b.innerW) + 'x' + fmtDim(b.innerD) + ' OUT=' + fmtDim(b.outerW) + 'x' + fmtDim(b.outerD) + ' H=' + fmtDim(b.totalH) + ' WALL=' + fmtDim(b.wallT) + ' BOT=' + fmtDim(b.bottomT), 'TEXT', 0);
     w.addText(sx + 20, sy + 158, 22, 'LAYERS: OUTLINE / HIDDEN / OPENING / GUTTER / CENTER / DIM / TEXT / FRAME', 'TEXT', 0);
 
