@@ -298,7 +298,7 @@
       var posText = ALIGN_LABELS[c.align] + '（' + REF_LABELS[c.alignRef] + offsetPart + '）';
       var angText = c.angleDeg !== 0 ? (' / 斜め ' + fmtSigned(c.angleDeg) + '°') : ' / 直角 0°';
       var taperPart = s.isTapered
-        ? ('（壁摺付 ' + r1(Math.max(Math.abs(s.taperDegL), Math.abs(s.taperDegR))) + '°・内幅 ' + r1(s.wallOpenInnerW) + '）')
+        ? ('（壁摺付 ' + r1(s.maxTaperDeg) + '°・内幅 ' + r1(s.wallOpenInnerW) + '）')
         : (s.hasWallShift ? ('（内ズレ ' + r1(Math.abs(s.taperShiftL)) + '）') : '');
       var openText = '水路開口 ' + r1(s.projInnerW) + 'mm' + taperPart + ' / 下げ ' + r1(c.dropFromTop) + ' / 泥だめ ' + r1(s.sumpDepth) + 'mm';
 
@@ -335,9 +335,8 @@
     $('side-dims-summary').textContent = '外' + r1(c.outerW) + '×高' + r1(c.outerH) + ' / 内' + r1(c.innerW);
     $('side-sump-display').textContent = r1(active.sumpDepth) + ' mm';
     if (active.isTapered) {
-      var degMax = r1(Math.max(Math.abs(active.taperDegL), Math.abs(active.taperDegR)));
       $('side-angle-calc').textContent =
-        '壁内斜め摺り付け：' + degMax + '°（平行シフト ' + r1(Math.abs(active.taperShiftL)) + ' mm ／ 内壁水路開口 ' + r1(active.wallOpenInnerW) + ' mm）';
+        '壁内斜め摺り付け：' + r1(active.maxTaperDeg) + '°（平行シフト ' + r1(Math.abs(active.taperShiftL)) + ' mm ／ 内壁水路開口 ' + r1(active.wallOpenInnerW) + ' mm）';
     } else if (active.angleDeg !== 0) {
       $('side-angle-calc').textContent =
         '斜め投影外幅：' + r1(active.projOuterW) + ' mm（直交時 ' + r1(c.outerW) + ' mm）／ 内壁側貫通ズレ：' + r1(Math.abs(active.taperShiftL)) + ' mm';

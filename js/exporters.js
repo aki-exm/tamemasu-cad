@@ -160,7 +160,7 @@
         var isAsciiLabel = rawLabel.length > 0 && /^[\x20-\x7E]+$/.test(rawLabel);
         baseName = (isAsciiLabel ? rawLabel : 'CUSTOM') + ' ' + fmtDim(s.config.outerW) + 'x' + fmtDim(s.config.outerH);
       }
-      var taperLbl = s.isTapered ? (' TAPER=' + fmtDim(Math.max(Math.abs(s.taperDegL), Math.abs(s.taperDegR))) + 'deg') : '';
+      var taperLbl = s.isTapered ? (' TAPER=' + fmtDim(s.maxTaperDeg) + 'deg') : '';
       var stubLbl = baseName + ' ' + angLbl + taperLbl;
       w.addText(px + g.endCenter.x + g.dVec.x * 65, py + g.endCenter.y + g.dVec.y * 65, 26, stubLbl, 'TEXT', 1);
     });
@@ -209,7 +209,7 @@
 
       var sideInfo = 'W=' + fmtDim(side.config.outerW) + ' (IN=' + fmtDim(side.config.innerW) + ') H=' + fmtDim(side.config.outerH);
       if (side.isTapered) {
-        sideInfo += ' TAPER=' + fmtDim(Math.max(Math.abs(side.taperDegL), Math.abs(side.taperDegR))) + 'deg IN_OPEN=' + fmtDim(side.wallOpenInnerW);
+        sideInfo += ' TAPER=' + fmtDim(side.maxTaperDeg) + 'deg IN_OPEN=' + fmtDim(side.wallOpenInnerW);
       } else if (side.angleDeg !== 0) {
         sideInfo += ' ANG=' + fmtSignedDim(side.angleDeg) + 'deg PROJ=' + fmtDim(side.projOuterW);
       }

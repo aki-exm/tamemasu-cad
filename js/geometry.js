@@ -107,12 +107,11 @@
       });
     }
 
-    var maxTaperDeg = Math.max(Math.abs(m.taperDegL), Math.abs(m.taperDegR));
-    if (m.isTapered && maxTaperDeg > 45.05) {
+    if (m.isTapered && m.maxTaperDeg > 45.05) {
       warnings.push({
         level: 'warn',
         side: key,
-        message: faceName + '：壁内開口の摺り付け角度が ' + round1(maxTaperDeg) + '° と急です（目安45°以下）。桝サイズや接続位置を確認してください。'
+        message: faceName + '：壁内開口の摺り付け角度が ' + round1(m.maxTaperDeg) + '° と急です（目安45°以下）。桝サイズや接続位置を確認してください。'
       });
     }
 
@@ -199,6 +198,47 @@
     };
   }
 
+  function computeWallTaper(outerL, outerR, shiftToInner, projInnerW, wallT, faceOuterW, faceInnerW) {
+    var innerMin = wallT;
+    var innerMax = faceOuterW - wallT;
+    var rawL = outerL + shiftToInner;
+    var rawR = outerR + shiftToInner;
+    var innerL;
+    var innerR;
+
+    if (projInnerW >= faceInnerW) {
+      innerL = innerMin;
+      innerR = innerMax;
+    } else if (rawL < innerMin) {
+      innerL = innerMin;
+      innerR = innerMin + projInnerW;
+    } else if (rawR > innerMax) {
+      innerR = innerMax;
+      innerL = innerMax - projInnerW;
+    } else {
+      innerL = rawL;
+      innerR = rawR;
+    }
+
+    var shiftL = innerL - outerL;
+    var shiftR = innerR - outerR;
+    var degL = Math.atan2(shiftL, wallT) * 180 / Math.PI;
+    var degR = Math.atan2(shiftR, wallT) * 180 / Math.PI;
+
+    return {
+      innerL: innerL,
+      innerR: innerR,
+      innerW: innerR - innerL,
+      shiftL: shiftL,
+      shiftR: shiftR,
+      degL: degL,
+      degR: degR,
+      maxDeg: Math.max(Math.abs(degL), Math.abs(degR)),
+      isTapered: Math.abs(shiftL - shiftToInner) > 0.5 || Math.abs(shiftR - shiftToInner) > 0.5,
+      hasWallShift: Math.abs(shiftL) > 0.5 || Math.abs(shiftR) > 0.5
+    };
+  }
+
   function computeSideGeometry(key, sideInput, basin, warnings) {
     var side = sanitizeSide(key, sideInput);
     var fv = getFaceVectors(key, basin);
@@ -253,44 +293,10 @@
     // Natural straight-through lateral shift across basin wall thickness wallT
     var dDotT = dVec.x * fv.tVec.x + dVec.y * fv.tVec.y;
     var shiftToInner = -wallT * (dDotT / cosA);
+    var taper = computeWallTaper(innerChanLeft, innerChanRight, shiftToInner, projInnerW, wallT, faceOuterW, faceInnerW);
 
-    // Through-wall water channel opening:
-    // Outer wall face matches gutter water channel; inner wall face shifts both walls in parallel
-    // to preserve water channel width while fitting strictly inside basin interior [wallT, faceOuterW - wallT].
-    var innerWallMin = wallT;
-    var innerWallMax = faceOuterW - wallT;
-    var rawInnerL = innerChanLeft + shiftToInner;
-    var rawInnerR = innerChanRight + shiftToInner;
-    var wallOpenInnerL;
-    var wallOpenInnerR;
-
-    if (projInnerW >= faceInnerW) {
-      wallOpenInnerL = innerWallMin;
-      wallOpenInnerR = innerWallMax;
-    } else if (rawInnerL < innerWallMin) {
-      wallOpenInnerL = innerWallMin;
-      wallOpenInnerR = innerWallMin + projInnerW;
-    } else if (rawInnerR > innerWallMax) {
-      wallOpenInnerR = innerWallMax;
-      wallOpenInnerL = innerWallMax - projInnerW;
-    } else {
-      wallOpenInnerL = rawInnerL;
-      wallOpenInnerR = rawInnerR;
-    }
-
-    var wallOpenOuterL = innerChanLeft;
-    var wallOpenOuterR = innerChanRight;
-    var wallOpenInnerW = wallOpenInnerR - wallOpenInnerL;
-
-    var taperShiftL = wallOpenInnerL - wallOpenOuterL;
-    var taperShiftR = wallOpenInnerR - wallOpenOuterR;
-    var taperDegL = Math.atan2(taperShiftL, wallT) * 180 / Math.PI;
-    var taperDegR = Math.atan2(taperShiftR, wallT) * 180 / Math.PI;
-    var isTapered = Math.abs(taperShiftL - shiftToInner) > 0.5 || Math.abs(taperShiftR - shiftToInner) > 0.5;
-    var hasWallShift = Math.abs(taperShiftL) > 0.5 || Math.abs(taperShiftR) > 0.5;
-
-    var envelopeLeft = Math.min(wallOpenOuterL, wallOpenInnerL);
-    var envelopeRight = Math.max(wallOpenOuterR, wallOpenInnerR);
+    var envelopeLeft = Math.min(innerChanLeft, taper.innerL);
+    var envelopeRight = Math.max(innerChanRight, taper.innerR);
 
     var openTop = side.dropFromTop;
     var openBottom = side.dropFromTop + side.outerH;
@@ -307,13 +313,12 @@
       uOuterCenter: uOuterCenter,
       outerLeft: outerLeft,
       outerRight: outerRight,
-      wallOpenOuterL: wallOpenOuterL,
-      wallOpenOuterR: wallOpenOuterR,
-      wallOpenInnerL: wallOpenInnerL,
-      wallOpenInnerR: wallOpenInnerR,
-      taperDegL: taperDegL,
-      taperDegR: taperDegR,
-      isTapered: isTapered,
+      wallOpenOuterL: innerChanLeft,
+      wallOpenOuterR: innerChanRight,
+      wallOpenInnerL: taper.innerL,
+      wallOpenInnerR: taper.innerR,
+      maxTaperDeg: taper.maxDeg,
+      isTapered: taper.isTapered,
       openBottom: openBottom,
       sumpDepth: sumpDepth
     };
@@ -336,17 +341,18 @@
       outerRight: outerRight,
       innerChanLeft: innerChanLeft,
       innerChanRight: innerChanRight,
-      wallOpenOuterL: wallOpenOuterL,
-      wallOpenOuterR: wallOpenOuterR,
-      wallOpenInnerL: wallOpenInnerL,
-      wallOpenInnerR: wallOpenInnerR,
-      wallOpenInnerW: wallOpenInnerW,
-      taperShiftL: taperShiftL,
-      taperShiftR: taperShiftR,
-      taperDegL: taperDegL,
-      taperDegR: taperDegR,
-      isTapered: isTapered,
-      hasWallShift: hasWallShift,
+      wallOpenOuterL: innerChanLeft,
+      wallOpenOuterR: innerChanRight,
+      wallOpenInnerL: taper.innerL,
+      wallOpenInnerR: taper.innerR,
+      wallOpenInnerW: taper.innerW,
+      taperShiftL: taper.shiftL,
+      taperShiftR: taper.shiftR,
+      taperDegL: taper.degL,
+      taperDegR: taper.degR,
+      maxTaperDeg: taper.maxDeg,
+      isTapered: taper.isTapered,
+      hasWallShift: taper.hasWallShift,
       envelopeLeft: envelopeLeft,
       envelopeRight: envelopeRight,
       leftRemainOuter: outerLeft,
