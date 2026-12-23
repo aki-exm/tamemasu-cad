@@ -137,14 +137,21 @@
       var s = model.sides[k];
       if (!s.enabled) return;
       var g = s.planGeom;
-      w.addLine(px + g.inOuterL.x, py + g.inOuterL.y, px + g.outOuterL.x, py + g.outOuterL.y, 'OPENING');
-      w.addLine(px + g.inOuterR.x, py + g.inOuterR.y, px + g.outOuterR.x, py + g.outOuterR.y, 'OPENING');
+      // Through-wall tapered water channel opening
+      w.addLine(px + g.outInnerL.x, py + g.outInnerL.y, px + g.inWallOpenL.x, py + g.inWallOpenL.y, 'OPENING');
+      w.addLine(px + g.outInnerR.x, py + g.outInnerR.y, px + g.inWallOpenR.x, py + g.inWallOpenR.y, 'OPENING');
+      w.addLine(px + g.outInnerL.x, py + g.outInnerL.y, px + g.outInnerR.x, py + g.outInnerR.y, 'OPENING');
+      w.addLine(px + g.inWallOpenL.x, py + g.inWallOpenL.y, px + g.inWallOpenR.x, py + g.inWallOpenR.y, 'OPENING');
+      // Outward gutter body (butted on outer basin wall)
       w.addLine(px + g.outOuterL.x, py + g.outOuterL.y, px + g.endOuterL.x, py + g.endOuterL.y, 'GUTTER');
       w.addLine(px + g.outOuterR.x, py + g.outOuterR.y, px + g.endOuterR.x, py + g.endOuterR.y, 'GUTTER');
+      w.addLine(px + g.outOuterL.x, py + g.outOuterL.y, px + g.outOuterR.x, py + g.outOuterR.y, 'GUTTER');
       w.addLine(px + g.endOuterL.x, py + g.endOuterL.y, px + g.endOuterR.x, py + g.endOuterR.y, 'GUTTER');
-      w.addLine(px + g.inInnerL.x, py + g.inInnerL.y, px + g.endInnerL.x, py + g.endInnerL.y, 'HIDDEN');
-      w.addLine(px + g.inInnerR.x, py + g.inInnerR.y, px + g.endInnerR.x, py + g.endInnerR.y, 'HIDDEN');
-      w.addLine(px + g.inCenter.x, py + g.inCenter.y, px + g.endCenter.x + g.dVec.x * 35, py + g.endCenter.y + g.dVec.y * 35, 'CENTER');
+      w.addLine(px + g.outInnerL.x, py + g.outInnerL.y, px + g.endInnerL.x, py + g.endInnerL.y, 'HIDDEN');
+      w.addLine(px + g.outInnerR.x, py + g.outInnerR.y, px + g.endInnerR.x, py + g.endInnerR.y, 'HIDDEN');
+      // Centerline (through-wall tapered + outward)
+      w.addLine(px + g.inCenter.x, py + g.inCenter.y, px + g.outCenter.x, py + g.outCenter.y, 'CENTER');
+      w.addLine(px + g.outCenter.x, py + g.outCenter.y, px + g.endCenter.x + g.dVec.x * 35, py + g.endCenter.y + g.dVec.y * 35, 'CENTER');
 
       var angLbl = s.angleDeg !== 0 ? ('ANG=' + fmtSignedDim(s.angleDeg) + 'deg') : 'ANG=0deg';
       var baseName = toAsciiSafe(s.config.presetId).toUpperCase();
@@ -153,7 +160,8 @@
         var isAsciiLabel = rawLabel.length > 0 && /^[\x20-\x7E]+$/.test(rawLabel);
         baseName = (isAsciiLabel ? rawLabel : 'CUSTOM') + ' ' + fmtDim(s.config.outerW) + 'x' + fmtDim(s.config.outerH);
       }
-      var stubLbl = baseName + ' ' + angLbl;
+      var taperLbl = s.isTapered ? (' TAPER=' + fmtDim(Math.max(Math.abs(s.taperDegL), Math.abs(s.taperDegR))) + 'deg') : '';
+      var stubLbl = baseName + ' ' + angLbl + taperLbl;
       w.addText(px + g.endCenter.x + g.dVec.x * 65, py + g.endCenter.y + g.dVec.y * 65, 26, stubLbl, 'TEXT', 1);
     });
   }
@@ -177,15 +185,15 @@
     if (side.enabled) {
       var openW = side.outerRight - side.outerLeft;
       var openH = side.openBottom - side.openTop;
-      var waterW = side.innerChanRight - side.innerChanLeft;
+      var waterW = side.wallOpenOuterR - side.wallOpenOuterL;
       var waterH = side.waterBottom - side.waterTop;
 
-      w.addRect(ox + side.outerLeft, oy + side.openTop, openW, openH, 'OPENING');
+      w.addRect(ox + side.outerLeft, oy + side.openTop, openW, openH, 'GUTTER');
       if (waterW > 0 && waterH > 0) {
-        w.addRect(ox + side.innerChanLeft, oy + side.waterTop, waterW, waterH, 'GUTTER');
+        w.addRect(ox + side.wallOpenOuterL, oy + side.waterTop, waterW, waterH, 'OPENING');
       }
-      if (Math.abs(side.shiftToInner) > 0.5) {
-        w.addRect(ox + side.innerFaceOuterLeft, oy + side.openTop, openW, openH, 'HIDDEN');
+      if (side.hasWallShift && waterH > 0 && side.wallOpenInnerW > 0) {
+        w.addRect(ox + side.wallOpenInnerL, oy + side.waterTop, side.wallOpenInnerW, waterH, 'HIDDEN');
       }
       w.addLine(ox + side.uOuterCenter, oy - 24, ox + side.uOuterCenter, oy + side.openBottom + 24, 'CENTER');
 
@@ -200,7 +208,9 @@
       if (b.innerH - side.openBottom > 1) w.addDimV(oy + side.openBottom, oy + b.innerH, ox, leftDimX, fmtDim(b.innerH - side.openBottom), 26);
 
       var sideInfo = 'W=' + fmtDim(side.config.outerW) + ' (IN=' + fmtDim(side.config.innerW) + ') H=' + fmtDim(side.config.outerH);
-      if (side.angleDeg !== 0) {
+      if (side.isTapered) {
+        sideInfo += ' TAPER=' + fmtDim(Math.max(Math.abs(side.taperDegL), Math.abs(side.taperDegR))) + 'deg IN_OPEN=' + fmtDim(side.wallOpenInnerW);
+      } else if (side.angleDeg !== 0) {
         sideInfo += ' ANG=' + fmtSignedDim(side.angleDeg) + 'deg PROJ=' + fmtDim(side.projOuterW);
       }
       w.addText(ox + vw / 2, oy + vh + 124, 24, sideInfo, 'TEXT', 1);

@@ -297,8 +297,10 @@
       var offsetPart = c.offset ? (' / ' + fmtSigned(c.offset)) : '';
       var posText = ALIGN_LABELS[c.align] + '（' + REF_LABELS[c.alignRef] + offsetPart + '）';
       var angText = c.angleDeg !== 0 ? (' / 斜め ' + fmtSigned(c.angleDeg) + '°') : ' / 直角 0°';
-      var shiftPart = Math.abs(s.shiftToInner) > 0.5 ? ('（内ズレ ' + r1(Math.abs(s.shiftToInner)) + '）') : '';
-      var openText = '開口幅 ' + r1(s.projOuterW) + 'mm' + shiftPart + ' / 下げ ' + r1(c.dropFromTop) + ' / 泥だめ ' + r1(s.sumpDepth) + 'mm';
+      var taperPart = s.isTapered
+        ? ('（壁摺付 ' + r1(Math.max(Math.abs(s.taperDegL), Math.abs(s.taperDegR))) + '°・内幅 ' + r1(s.wallOpenInnerW) + '）')
+        : (s.hasWallShift ? ('（内ズレ ' + r1(Math.abs(s.taperShiftL)) + '）') : '');
+      var openText = '水路開口 ' + r1(s.projInnerW) + 'mm' + taperPart + ' / 下げ ' + r1(c.dropFromTop) + ' / 泥だめ ' + r1(s.sumpDepth) + 'mm';
 
       rows.push(
         '<tr>' +
@@ -332,9 +334,16 @@
     var c = active.config;
     $('side-dims-summary').textContent = '外' + r1(c.outerW) + '×高' + r1(c.outerH) + ' / 内' + r1(c.innerW);
     $('side-sump-display').textContent = r1(active.sumpDepth) + ' mm';
-    $('side-angle-calc').textContent = active.angleDeg !== 0
-      ? ('斜め投影開口幅：' + r1(active.projOuterW) + ' mm（直交時 ' + r1(c.outerW) + ' mm）／ 内壁側貫通ズレ：' + r1(Math.abs(active.shiftToInner)) + ' mm')
-      : ('直角接続（壁面開口幅：' + r1(active.projOuterW) + ' mm）');
+    if (active.isTapered) {
+      var degMax = r1(Math.max(Math.abs(active.taperDegL), Math.abs(active.taperDegR)));
+      $('side-angle-calc').textContent =
+        '壁内斜め摺り付け：' + degMax + '°（平行シフト ' + r1(Math.abs(active.taperShiftL)) + ' mm ／ 内壁水路開口 ' + r1(active.wallOpenInnerW) + ' mm）';
+    } else if (active.angleDeg !== 0) {
+      $('side-angle-calc').textContent =
+        '斜め投影外幅：' + r1(active.projOuterW) + ' mm（直交時 ' + r1(c.outerW) + ' mm）／ 内壁側貫通ズレ：' + r1(Math.abs(active.taperShiftL)) + ' mm';
+    } else {
+      $('side-angle-calc').textContent = '直角接続（外壁水路開口：' + r1(active.projInnerW) + ' mm・摺り付けなし）';
+    }
   }
 
   function applyZoom() {

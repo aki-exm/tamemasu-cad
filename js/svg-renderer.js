@@ -87,6 +87,15 @@
     ].join('\n');
   }
 
+  function formatTaperAngles(s) {
+    var l = Math.abs(s.taperDegL);
+    var r = Math.abs(s.taperDegR);
+    if (Math.abs(l - r) < 0.2) {
+      return fmt(l) + '°';
+    }
+    return '左' + fmt(l) + '°・右' + fmt(r) + '°';
+  }
+
   function renderPlanGutter(k, s, ox, oy) {
     var g = s.planGeom;
     function shift(pt) { return { x: ox + pt.x, y: oy + pt.y }; }
@@ -95,14 +104,13 @@
     var outOR = shift(g.outOuterR);
     var outIL = shift(g.outInnerL);
     var outIR = shift(g.outInnerR);
-    var inOL = shift(g.inOuterL);
-    var inOR = shift(g.inOuterR);
-    var inIL = shift(g.inInnerL);
-    var inIR = shift(g.inInnerR);
+    var inWL = shift(g.inWallOpenL);
+    var inWR = shift(g.inWallOpenR);
     var endOL = shift(g.endOuterL);
     var endOR = shift(g.endOuterR);
     var endIL = shift(g.endInnerL);
     var endIR = shift(g.endInnerR);
+    var outC = shift(g.outCenter);
     var inC = shift(g.inCenter);
     var endC = shift(g.endCenter);
 
@@ -114,22 +122,31 @@
     if (k === 'left' && Math.abs(s.angleDeg) < 35) anchor = 'end';
 
     var out = [
-      polyEl([outOL, outOR, inOR, inOL], 'gutter-cut-fill'),
+      // Outward gutter body (butted against outer basin face)
       polyEl([outOL, endOL, endOR, outOR], 'gutter-body-fill'),
-      polyEl([inIL, outIL, endIL, endIR, outIR, inIR], 'gutter-water-fill'),
-      lineEl(inOL.x, inOL.y, outOL.x, outOL.y, 'gutter-cut-line'),
-      lineEl(inOR.x, inOR.y, outOR.x, outOR.y, 'gutter-cut-line'),
+      polyEl([outIL, endIL, endIR, outIR], 'gutter-water-fill'),
+      // Through-wall tapered water channel opening inside basin wall thickness
+      polyEl([outIL, outIR, inWR, inWL], 'gutter-cut-fill'),
+      lineEl(outIL.x, outIL.y, inWL.x, inWL.y, 'gutter-cut-line'),
+      lineEl(outIR.x, outIR.y, inWR.x, inWR.y, 'gutter-cut-line'),
+      // Gutter outer walls & butt joint
       lineEl(outOL.x, outOL.y, endOL.x, endOL.y, 'gutter-outer-line'),
       lineEl(outOR.x, outOR.y, endOR.x, endOR.y, 'gutter-outer-line'),
+      lineEl(outOL.x, outOL.y, outOR.x, outOR.y, 'gutter-outer-line'),
       lineEl(endOL.x, endOL.y, endOR.x, endOR.y, 'gutter-end-line'),
-      lineEl(inIL.x, inIL.y, endIL.x, endIL.y, 'gutter-inner-line'),
-      lineEl(inIR.x, inIR.y, endIR.x, endIR.y, 'gutter-inner-line'),
-      lineEl(inC.x, inC.y, endC.x + g.dVec.x * 35, endC.y + g.dVec.y * 35, 'center-line'),
+      // Gutter water channel lines outside basin
+      lineEl(outIL.x, outIL.y, endIL.x, endIL.y, 'gutter-inner-line'),
+      lineEl(outIR.x, outIR.y, endIR.x, endIR.y, 'gutter-inner-line'),
+      // Centerline (in-wall tapered segment + outward segment)
+      lineEl(inC.x, inC.y, outC.x, outC.y, 'center-line'),
+      lineEl(outC.x, outC.y, endC.x + g.dVec.x * 35, endC.y + g.dVec.y * 35, 'center-line'),
       textEl(lblX, lblY, s.config.label + angText, 'gutter-label', ' text-anchor="' + anchor + '"')
     ];
 
-    if (s.angleDeg !== 0) {
-      out.push(textEl(lblX, lblY + 34, '開口幅 ' + fmt(s.projOuterW), 'gutter-sublabel', ' text-anchor="' + anchor + '"'));
+    if (s.isTapered) {
+      out.push(textEl(lblX, lblY + 34, '壁摺付 ' + formatTaperAngles(s) + '（内幅' + fmt(s.wallOpenInnerW) + '）', 'gutter-sublabel', ' text-anchor="' + anchor + '"'));
+    } else if (s.angleDeg !== 0) {
+      out.push(textEl(lblX, lblY + 34, '開口幅 ' + fmt(s.projInnerW), 'gutter-sublabel', ' text-anchor="' + anchor + '"'));
     }
     return out.join('\n');
   }
@@ -181,16 +198,19 @@
   function renderSideOpening(basin, s, ox, oy, w, h) {
     var openW = s.outerRight - s.outerLeft;
     var openH = s.openBottom - s.openTop;
-    var waterW = s.innerChanRight - s.innerChanLeft;
+    var waterW = s.wallOpenOuterR - s.wallOpenOuterL;
     var waterH = s.waterBottom - s.waterTop;
     var parts = [];
 
-    if (Math.abs(s.shiftToInner) > 0.5) {
-      parts.push(rectEl(ox + s.innerFaceOuterLeft, oy + s.openTop, openW, openH, 'diag-inner-opening'));
-    }
+    // Outer gutter butt-joint profile
     parts.push(rectEl(ox + s.outerLeft, oy + s.openTop, openW, openH, 'side-opening-outer'));
+    // Inner-wall shifted/tapered water channel opening (orange dashed)
+    if (s.hasWallShift && waterH > 0 && s.wallOpenInnerW > 0) {
+      parts.push(rectEl(ox + s.wallOpenInnerL, oy + s.waterTop, s.wallOpenInnerW, waterH, 'diag-inner-opening'));
+    }
+    // Outer-face water channel opening (solid blue)
     if (waterW > 0 && waterH > 0) {
-      parts.push(rectEl(ox + s.innerChanLeft, oy + s.waterTop, waterW, waterH, 'side-opening-water'));
+      parts.push(rectEl(ox + s.wallOpenOuterL, oy + s.waterTop, waterW, waterH, 'side-opening-water'));
     }
     parts.push(lineEl(ox + s.uOuterCenter, oy - 24, ox + s.uOuterCenter, oy + s.openBottom + 24, 'center-line'));
 
@@ -210,8 +230,10 @@
     var infoLine = s.config.label + '（' + ALIGN_LABELS[s.config.align] + offsetStr + '）';
     parts.push(textEl(ox + w / 2, oy + h + 118, infoLine, 'side-spec-note', ' text-anchor="middle"'));
 
-    if (s.angleDeg !== 0) {
-      parts.push(textEl(ox + w / 2, oy + h + 154, '斜め接続 ' + fmtSigned(s.angleDeg) + '° / 投影開口幅 ' + fmt(s.projOuterW) + ' / ズレ ' + fmt(Math.abs(s.shiftToInner)), 'side-angle-note', ' text-anchor="middle"'));
+    if (s.isTapered) {
+      parts.push(textEl(ox + w / 2, oy + h + 154, '壁内摺付 ' + formatTaperAngles(s) + ' / 内壁開口 ' + fmt(s.wallOpenInnerW) + ' / 泥だめ ' + fmt(s.sumpDepth) + 'mm', 'side-angle-note', ' text-anchor="middle"'));
+    } else if (s.angleDeg !== 0) {
+      parts.push(textEl(ox + w / 2, oy + h + 154, '斜め接続 ' + fmtSigned(s.angleDeg) + '° / 投影外幅 ' + fmt(s.projOuterW) + ' / 内ズレ ' + fmt(Math.abs(s.taperShiftL)), 'side-angle-note', ' text-anchor="middle"'));
     } else {
       parts.push(textEl(ox + w / 2, oy + h + 154, '泥だめ ' + fmt(s.sumpDepth) + 'mm（内幅' + fmt(s.config.innerW) + '×外高' + fmt(s.config.outerH) + '）', 'side-sub-note', ' text-anchor="middle"'));
     }
@@ -318,7 +340,7 @@
     var dateStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
     var titleText = wrapLines(model.title || '溜桝（雨水桝）5面図', 30, 1)[0];
     var bodyText = wrapLines('溜桝：' + b.label + '（内 ' + fmt(b.innerW) + '×' + fmt(b.innerD) + ' / 外 ' + fmt(b.outerW) + '×' + fmt(b.outerD) + ' / 全高 ' + fmt(b.totalH) + ' / 壁厚 ' + fmt(b.wallT) + '）', 66, 1)[0];
-    var noteRaw = model.projectNote ? ('備考：' + model.projectNote) : '※点線＝内壁・底版ライン / 橙破線＝斜め接続時の内壁側開口位置';
+    var noteRaw = model.projectNote ? ('備考：' + model.projectNote) : '※点線＝内壁・底版ライン / 橙破線＝壁内摺付・斜め接続時の内壁側水路開口';
     var noteLines = wrapLines(noteRaw, 70, 2);
 
     var parts = [

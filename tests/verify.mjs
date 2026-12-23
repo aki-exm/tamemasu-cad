@@ -187,17 +187,27 @@ test('既設側溝の内高(innerH)が水路底・泥だめ深さに反映され
 });
 
 test('隣接2面のコーナー干渉・斜め衝突を検出 (M1)', () => {
-  const model = geometry.buildDrawingModel({
+  const cornerModel = geometry.buildDrawingModel({
     basin: { innerW: 400, innerD: 400, wallT: 150, innerH: 700, bottomT: 150 },
     sides: {
-      top: { enabled: true, outerW: 380, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'inner', angleDeg: -20 },
-      left: { enabled: true, outerW: 380, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'inner', angleDeg: 20 },
+      top: { enabled: true, outerW: 380, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'outer', angleDeg: 0 },
+      left: { enabled: true, outerW: 380, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'outer', angleDeg: 0 },
       right: { enabled: false },
       bottom: { enabled: false }
     }
   });
+  assert.ok(cornerModel.warnings.some((w) => w.level === 'error' && w.message.includes('コーナー部で干渉')));
 
-  assert.ok(model.warnings.some((w) => w.level === 'error' && w.message.includes('コーナー部で干渉')));
+  const stubCrossModel = geometry.buildDrawingModel({
+    basin: { innerW: 400, innerD: 400, wallT: 150, innerH: 700, bottomT: 150 },
+    sides: {
+      top: { enabled: true, outerW: 300, innerW: 200, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'inner', offset: -50, angleDeg: -60 },
+      left: { enabled: true, outerW: 300, innerW: 200, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'inner', offset: -50, angleDeg: 60 },
+      right: { enabled: false },
+      bottom: { enabled: false }
+    }
+  });
+  assert.ok(stubCrossModel.warnings.some((w) => w.level === 'error' && w.message.includes('コーナー部で干渉')));
 });
 
 test('長い現場名・備考の表題枠内2行折り返しと省略 (M3)', () => {
@@ -234,6 +244,57 @@ test('空文字入力の0誤変換防止(H2)・欠損保存データの安全補
 
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('<fieldset id="side-fields"'), '接続OFF面のキーボード遮断用fieldsetあり');
+});
+
+test('外側端揃え時の壁内平行斜め摺り付け（水路幅維持・左右角度一致・DXF/SVG出力・急角度警告）', () => {
+  const model = geometry.buildDrawingModel({
+    basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
+    sides: {
+      top: { enabled: true, presetId: 'fpu-300x300', label: 'FPU 300×300', outerW: 420, innerW: 300, outerH: 465, innerH: 300, lidT: 105, bottomT: 60, align: 'left', alignRef: 'outer', angleDeg: 0 },
+      bottom: { enabled: true, presetId: 'fpu-300x300', label: 'FPU 300×300', outerW: 420, innerW: 300, outerH: 465, innerH: 300, lidT: 105, bottomT: 60, align: 'right', alignRef: 'outer', angleDeg: 0 },
+      right: { enabled: false },
+      left: { enabled: false }
+    }
+  });
+
+  // Top left-flush: outer water [60, 360] -> inner water [150, 450] (+90mm parallel shift)
+  const top = model.sides.top;
+  assert.equal(Math.round(top.wallOpenOuterL), 60);
+  assert.equal(Math.round(top.wallOpenOuterR), 360);
+  assert.equal(Math.round(top.wallOpenInnerL), 150);
+  assert.equal(Math.round(top.wallOpenInnerR), 450);
+  assert.equal(Math.round(top.wallOpenInnerW), 300, '水路幅300mmを維持');
+  assert.equal(top.isTapered, true);
+  const expectedDeg = Math.atan2(90, 150) * 180 / Math.PI; // ~30.96 deg
+  assert.ok(Math.abs(top.taperDegL - expectedDeg) < 0.05);
+  assert.ok(Math.abs(top.taperDegR - expectedDeg) < 0.05, '両壁とも平行に同角度で振る');
+
+  // Bottom right-flush: outer water [440, 740] -> inner water [350, 650] (-90mm parallel shift)
+  const bot = model.sides.bottom;
+  assert.equal(Math.round(bot.wallOpenInnerL), 350);
+  assert.equal(Math.round(bot.wallOpenInnerR), 650);
+  assert.ok(Math.abs(bot.taperDegL - (-expectedDeg)) < 0.05);
+
+  const svg = renderer.renderSVG(model, { includeStamp: true });
+  assert.ok(svg.includes('壁摺付 31°'), 'SVGに壁摺付角度が表示される');
+  assert.ok(svg.includes('class="diag-inner-opening"'), '側面図に内壁側破線開口が表示される');
+
+  const dxf = exporters.generateDXF(model);
+  assert.ok(dxf.includes('TAPER=31deg'), 'DXFにTAPER角度注記が出力される');
+  assert.ok(dxf.includes('IN_OPEN=300'), 'DXFに内壁開口幅が出力される');
+
+  // Steep angle (>45 deg) + wider-than-basin clamping warning check
+  const steepModel = geometry.buildDrawingModel({
+    basin: { innerW: 350, innerD: 350, wallT: 80, innerH: 600, bottomT: 100 },
+    sides: {
+      top: { enabled: true, outerW: 520, innerW: 400, outerH: 400, innerH: 300, lidT: 50, bottomT: 50, align: 'left', alignRef: 'outer', angleDeg: 0 },
+      right: { enabled: false },
+      bottom: { enabled: false },
+      left: { enabled: false }
+    }
+  });
+  assert.equal(steepModel.sides.top.wallOpenInnerW, 350, '桝内幅超過時は桝内幅へクランプ');
+  assert.ok(steepModel.warnings.some((w) => w.level === 'warn' && w.message.includes('絞り込んでいます')));
 });
 
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

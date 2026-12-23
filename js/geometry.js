@@ -82,7 +82,6 @@
 
   function collectSideWarnings(key, side, basin, m, warnings) {
     var faceName = SIDE_NAMES[key] || key;
-    var wallT = basin.wallT;
 
     if (side.innerW >= side.outerW) {
       warnings.push({
@@ -92,25 +91,28 @@
       });
     }
 
-    var isIntentionalFlush = side.alignRef === 'outer' && (side.align === 'left' || side.align === 'right');
-
     if (m.outerLeft < -0.5 || m.outerRight > m.faceOuterW + 0.5) {
       warnings.push({
         level: 'error',
         side: key,
-        message: faceName + '：外壁側の開口（投影幅 ' + round1(m.projOuterW) + 'mm）が桝の外幅(' + m.faceOuterW + 'mm)からはみ出しています。'
+        message: faceName + '：外壁側の側溝（投影外幅 ' + round1(m.projOuterW) + 'mm）が桝の外幅(' + m.faceOuterW + 'mm)からはみ出しています。'
       });
-    } else if (m.innerFaceOuterLeft < -0.5 || m.innerFaceOuterRight > m.faceOuterW + 0.5) {
-      warnings.push({
-        level: 'error',
-        side: key,
-        message: faceName + '：斜め貫通（' + side.angleDeg + '°）により内壁側で桝の外幅からはみ出しています。'
-      });
-    } else if (!isIntentionalFlush && (m.envelopeLeft < wallT - 0.5 || m.envelopeRight > m.faceOuterW - wallT + 0.5)) {
+    }
+
+    if (m.projInnerW > m.faceInnerW + 0.5) {
       warnings.push({
         level: 'warn',
         side: key,
-        message: faceName + '：開口が桝のコーナー側壁（壁厚部 ' + wallT + 'mm）に食い込んでいます。残壁厚を確認してください。'
+        message: faceName + '：側溝の水路幅(' + round1(m.projInnerW) + 'mm)が桝の内幅(' + m.faceInnerW + 'mm)より広いため、内壁開口を ' + m.faceInnerW + 'mm へ絞り込んでいます。'
+      });
+    }
+
+    var maxTaperDeg = Math.max(Math.abs(m.taperDegL), Math.abs(m.taperDegR));
+    if (m.isTapered && maxTaperDeg > 45.05) {
+      warnings.push({
+        level: 'warn',
+        side: key,
+        message: faceName + '：壁内開口の摺り付け角度が ' + round1(maxTaperDeg) + '° と急です（目安45°以下）。桝サイズや接続位置を確認してください。'
       });
     }
 
@@ -146,7 +148,7 @@
     }
 
     var outCenter = ptOnWall(m.uOuterCenter, 0);
-    var inCenter = ptOnWall(m.uInnerCenter, wallT);
+    var inWallOpenCenter = ptOnWall((m.wallOpenInnerL + m.wallOpenInnerR) / 2, wallT);
     var outOuterL = ptOnWall(m.outerLeft, 0);
     var outOuterR = ptOnWall(m.outerRight, 0);
 
@@ -181,16 +183,14 @@
         nVec: fv.nVec,
         tVec: fv.tVec,
         outCenter: outCenter,
-        inCenter: inCenter,
+        inCenter: inWallOpenCenter,
         endCenter: endCenter,
         outOuterL: outOuterL,
         outOuterR: outOuterR,
-        outInnerL: ptOnWall(m.innerChanLeft, 0),
-        outInnerR: ptOnWall(m.innerChanRight, 0),
-        inOuterL: ptOnWall(m.innerFaceOuterLeft, wallT),
-        inOuterR: ptOnWall(m.innerFaceOuterRight, wallT),
-        inInnerL: ptOnWall(m.innerFaceChanLeft, wallT),
-        inInnerR: ptOnWall(m.innerFaceChanRight, wallT),
+        outInnerL: ptOnWall(m.wallOpenOuterL, 0),
+        outInnerR: ptOnWall(m.wallOpenOuterR, 0),
+        inWallOpenL: ptOnWall(m.wallOpenInnerL, wallT),
+        inWallOpenR: ptOnWall(m.wallOpenInnerR, wallT),
         endOuterL: endOuterL,
         endOuterR: endOuterR,
         endInnerL: ptAtEnd(side.innerW / 2, leftSign),
@@ -250,18 +250,47 @@
     var innerChanLeft = uOuterCenter - projInnerW / 2;
     var innerChanRight = uOuterCenter + projInnerW / 2;
 
-    // Lateral shift along tVec when going inward from outer wall to inner wall
+    // Natural straight-through lateral shift across basin wall thickness wallT
     var dDotT = dVec.x * fv.tVec.x + dVec.y * fv.tVec.y;
     var shiftToInner = -wallT * (dDotT / cosA);
 
-    var uInnerCenter = uOuterCenter + shiftToInner;
-    var innerFaceOuterLeft = outerLeft + shiftToInner;
-    var innerFaceOuterRight = outerRight + shiftToInner;
-    var innerFaceChanLeft = innerChanLeft + shiftToInner;
-    var innerFaceChanRight = innerChanRight + shiftToInner;
+    // Through-wall water channel opening:
+    // Outer wall face matches gutter water channel; inner wall face shifts both walls in parallel
+    // to preserve water channel width while fitting strictly inside basin interior [wallT, faceOuterW - wallT].
+    var innerWallMin = wallT;
+    var innerWallMax = faceOuterW - wallT;
+    var rawInnerL = innerChanLeft + shiftToInner;
+    var rawInnerR = innerChanRight + shiftToInner;
+    var wallOpenInnerL;
+    var wallOpenInnerR;
 
-    var envelopeLeft = Math.min(outerLeft, innerFaceOuterLeft);
-    var envelopeRight = Math.max(outerRight, innerFaceOuterRight);
+    if (projInnerW >= faceInnerW) {
+      wallOpenInnerL = innerWallMin;
+      wallOpenInnerR = innerWallMax;
+    } else if (rawInnerL < innerWallMin) {
+      wallOpenInnerL = innerWallMin;
+      wallOpenInnerR = innerWallMin + projInnerW;
+    } else if (rawInnerR > innerWallMax) {
+      wallOpenInnerR = innerWallMax;
+      wallOpenInnerL = innerWallMax - projInnerW;
+    } else {
+      wallOpenInnerL = rawInnerL;
+      wallOpenInnerR = rawInnerR;
+    }
+
+    var wallOpenOuterL = innerChanLeft;
+    var wallOpenOuterR = innerChanRight;
+    var wallOpenInnerW = wallOpenInnerR - wallOpenInnerL;
+
+    var taperShiftL = wallOpenInnerL - wallOpenOuterL;
+    var taperShiftR = wallOpenInnerR - wallOpenOuterR;
+    var taperDegL = Math.atan2(taperShiftL, wallT) * 180 / Math.PI;
+    var taperDegR = Math.atan2(taperShiftR, wallT) * 180 / Math.PI;
+    var isTapered = Math.abs(taperShiftL - shiftToInner) > 0.5 || Math.abs(taperShiftR - shiftToInner) > 0.5;
+    var hasWallShift = Math.abs(taperShiftL) > 0.5 || Math.abs(taperShiftR) > 0.5;
+
+    var envelopeLeft = Math.min(wallOpenOuterL, wallOpenInnerL);
+    var envelopeRight = Math.max(wallOpenOuterR, wallOpenInnerR);
 
     var openTop = side.dropFromTop;
     var openBottom = side.dropFromTop + side.outerH;
@@ -272,19 +301,19 @@
 
     var metrics = {
       faceOuterW: faceOuterW,
+      faceInnerW: faceInnerW,
       projOuterW: projOuterW,
+      projInnerW: projInnerW,
       uOuterCenter: uOuterCenter,
-      uInnerCenter: uInnerCenter,
       outerLeft: outerLeft,
       outerRight: outerRight,
-      innerChanLeft: innerChanLeft,
-      innerChanRight: innerChanRight,
-      innerFaceOuterLeft: innerFaceOuterLeft,
-      innerFaceOuterRight: innerFaceOuterRight,
-      innerFaceChanLeft: innerFaceChanLeft,
-      innerFaceChanRight: innerFaceChanRight,
-      envelopeLeft: envelopeLeft,
-      envelopeRight: envelopeRight,
+      wallOpenOuterL: wallOpenOuterL,
+      wallOpenOuterR: wallOpenOuterR,
+      wallOpenInnerL: wallOpenInnerL,
+      wallOpenInnerR: wallOpenInnerR,
+      taperDegL: taperDegL,
+      taperDegR: taperDegR,
+      isTapered: isTapered,
       openBottom: openBottom,
       sumpDepth: sumpDepth
     };
@@ -302,16 +331,22 @@
       projOuterW: projOuterW,
       projInnerW: projInnerW,
       uOuterCenter: uOuterCenter,
-      uInnerCenter: uInnerCenter,
       shiftToInner: shiftToInner,
       outerLeft: outerLeft,
       outerRight: outerRight,
       innerChanLeft: innerChanLeft,
       innerChanRight: innerChanRight,
-      innerFaceOuterLeft: innerFaceOuterLeft,
-      innerFaceOuterRight: innerFaceOuterRight,
-      innerFaceChanLeft: innerFaceChanLeft,
-      innerFaceChanRight: innerFaceChanRight,
+      wallOpenOuterL: wallOpenOuterL,
+      wallOpenOuterR: wallOpenOuterR,
+      wallOpenInnerL: wallOpenInnerL,
+      wallOpenInnerR: wallOpenInnerR,
+      wallOpenInnerW: wallOpenInnerW,
+      taperShiftL: taperShiftL,
+      taperShiftR: taperShiftR,
+      taperDegL: taperDegL,
+      taperDegR: taperDegR,
+      isTapered: isTapered,
+      hasWallShift: hasWallShift,
       envelopeLeft: envelopeLeft,
       envelopeRight: envelopeRight,
       leftRemainOuter: outerLeft,
