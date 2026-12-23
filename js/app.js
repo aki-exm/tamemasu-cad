@@ -189,7 +189,6 @@
     $('side-enabled-text').textContent = meta.label + ' に側溝を接続する';
     $('side-edge-guide').textContent = '左=' + meta.leftEdgeLabel + ' ／ 右=' + meta.rightEdgeLabel;
     $('side-fields').disabled = !s.enabled;
-    $('side-fields').classList.toggle('disabled', !s.enabled);
 
     $('side-preset').value = s.presetId || 'custom';
     $('side-label').value = s.label || '';

@@ -458,8 +458,7 @@ select:focus-visible {
   min-width: 0;
 }
 
-.side-fields:disabled,
-.side-fields.disabled {
+.side-fields:disabled {
   opacity: 0.45;
   pointer-events: none;
 }

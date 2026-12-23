@@ -329,17 +329,21 @@
     var d2 = cross2d(a1, a2, b2);
     var d3 = cross2d(b1, b2, a1);
     var d4 = cross2d(b1, b2, a2);
-    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
-      return true;
-    }
-    return false;
+    return (d1 * d2 < 0) && (d3 * d4 < 0);
+  }
+
+  function stubEdges(s) {
+    var g = s.planGeom;
+    return [
+      [g.outOuterL, g.endOuterL],
+      [g.outOuterR, g.endOuterR],
+      [g.endOuterL, g.endOuterR]
+    ];
   }
 
   function stubsCollide(s1, s2) {
-    var g1 = s1.planGeom;
-    var g2 = s2.planGeom;
-    var segs1 = [[g1.outOuterL, g1.endOuterL], [g1.outOuterR, g1.endOuterR], [g1.endOuterL, g1.endOuterR]];
-    var segs2 = [[g2.outOuterL, g2.endOuterL], [g2.outOuterR, g2.endOuterR], [g2.endOuterL, g2.endOuterR]];
+    var segs1 = stubEdges(s1);
+    var segs2 = stubEdges(s2);
     for (var i = 0; i < segs1.length; i++) {
       for (var j = 0; j < segs2.length; j++) {
         if (segmentsIntersect(segs1[i][0], segs1[i][1], segs2[j][0], segs2[j][1])) {
@@ -350,37 +354,19 @@
     return false;
   }
 
+  function cutsCornerWall(side, end, wallT) {
+    return end === 'left'
+      ? side.envelopeLeft < wallT - 0.5
+      : side.envelopeRight > side.faceOuterW - wallT + 0.5;
+  }
+
   function collectCornerCollisions(sides, basin, warnings) {
     var wallT = basin.wallT;
     var corners = [
-      {
-        label: '上（A面）と左（D面）',
-        s1: 'top',
-        s2: 'left',
-        inWall1: function (s) { return s.envelopeLeft < wallT - 0.5; },
-        inWall2: function (s) { return s.envelopeLeft < wallT - 0.5; }
-      },
-      {
-        label: '上（A面）と右（B面）',
-        s1: 'top',
-        s2: 'right',
-        inWall1: function (s) { return s.envelopeRight > basin.outerW - wallT + 0.5; },
-        inWall2: function (s) { return s.envelopeLeft < wallT - 0.5; }
-      },
-      {
-        label: '下（C面）と右（B面）',
-        s1: 'bottom',
-        s2: 'right',
-        inWall1: function (s) { return s.envelopeRight > basin.outerW - wallT + 0.5; },
-        inWall2: function (s) { return s.envelopeRight > basin.outerD - wallT + 0.5; }
-      },
-      {
-        label: '下（C面）と左（D面）',
-        s1: 'bottom',
-        s2: 'left',
-        inWall1: function (s) { return s.envelopeLeft < wallT - 0.5; },
-        inWall2: function (s) { return s.envelopeRight > basin.outerD - wallT + 0.5; }
-      }
+      { label: '上（A面）と左（D面）', s1: 'top', e1: 'left', s2: 'left', e2: 'left' },
+      { label: '上（A面）と右（B面）', s1: 'top', e1: 'right', s2: 'right', e2: 'left' },
+      { label: '下（C面）と右（B面）', s1: 'bottom', e1: 'right', s2: 'right', e2: 'right' },
+      { label: '下（C面）と左（D面）', s1: 'bottom', e1: 'left', s2: 'left', e2: 'right' }
     ];
 
     for (var i = 0; i < corners.length; i++) {
@@ -392,7 +378,7 @@
       var vertOverlap = a.openTop < b.openBottom - 0.5 && b.openTop < a.openBottom - 0.5;
       if (!vertOverlap) continue;
 
-      if ((c.inWall1(a) && c.inWall2(b)) || stubsCollide(a, b)) {
+      if ((cutsCornerWall(a, c.e1, wallT) && cutsCornerWall(b, c.e2, wallT)) || stubsCollide(a, b)) {
         warnings.push({
           level: 'error',
           side: c.s1,
