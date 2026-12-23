@@ -278,12 +278,34 @@ test('外側端揃え時の壁内平行斜め摺り付け（水路幅維持・�
   const svg = renderer.renderSVG(model, { includeStamp: true });
   assert.ok(svg.includes('壁摺付 31°'), 'SVGに壁摺付角度が表示される');
   assert.ok(svg.includes('class="diag-inner-opening"'), '側面図に内壁側破線開口が表示される');
+  assert.ok(
+    svg.indexOf('class="side-opening-water"') < svg.indexOf('class="diag-inner-opening"'),
+    '側面図で橙破線開口が青水路開口の前面に描画されること (H1)'
+  );
+  const planSection = svg.match(/<g id="view-plan">[\s\S]*?<\/g>/)[0];
+  assert.ok(
+    planSection.lastIndexOf('class="gutter-cut-fill"') < planSection.indexOf('class="face-tag"'),
+    '平面図の面ラベルが開口塗りより前面に描画されること (L1)'
+  );
 
   const dxf = exporters.generateDXF(model);
   assert.ok(dxf.includes('TAPER=31deg'), 'DXFにTAPER角度注記が出力される');
   assert.ok(dxf.includes('IN_OPEN=300'), 'DXFに内壁開口幅が出力される');
 
-  // Steep angle (>45 deg) + wider-than-basin clamping warning check
+  // Flow bend > 45 deg warning when angled + outer-flush (H2)
+  const kinkModel = geometry.buildDrawingModel({
+    basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
+    sides: {
+      top: { enabled: true, outerW: 420, innerW: 300, outerH: 465, innerH: 300, lidT: 105, bottomT: 60, align: 'left', alignRef: 'outer', angleDeg: 20 },
+      right: { enabled: false },
+      bottom: { enabled: false },
+      left: { enabled: false }
+    }
+  });
+  assert.ok(kinkModel.sides.top.maxBendDeg > 45, '外側+20°×壁内摺付の折れ角が45°超になること');
+  assert.ok(kinkModel.warnings.some((w) => w.level === 'warn' && w.message.includes('折れ角')));
+
+  // Wider-than-basin clamping: isParallelTaper=false (M1)
   const steepModel = geometry.buildDrawingModel({
     basin: { innerW: 350, innerD: 350, wallT: 80, innerH: 600, bottomT: 100 },
     sides: {
@@ -294,6 +316,7 @@ test('外側端揃え時の壁内平行斜め摺り付け（水路幅維持・�
     }
   });
   assert.equal(steepModel.sides.top.wallOpenInnerW, 350, '桝内幅超過時は桝内幅へクランプ');
+  assert.equal(steepModel.sides.top.isParallelTaper, false, '非平行の絞り込みとして判別されること (M1)');
   assert.ok(steepModel.warnings.some((w) => w.level === 'warn' && w.message.includes('絞り込んでいます')));
 });
 

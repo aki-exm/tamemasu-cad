@@ -335,8 +335,9 @@
     $('side-dims-summary').textContent = '外' + r1(c.outerW) + '×高' + r1(c.outerH) + ' / 内' + r1(c.innerW);
     $('side-sump-display').textContent = r1(active.sumpDepth) + ' mm';
     if (active.isTapered) {
-      $('side-angle-calc').textContent =
-        '壁内斜め摺り付け：' + r1(active.maxTaperDeg) + '°（平行シフト ' + r1(Math.abs(active.taperShiftL)) + ' mm ／ 内壁水路開口 ' + r1(active.wallOpenInnerW) + ' mm）';
+      $('side-angle-calc').textContent = active.isParallelTaper
+        ? ('壁内斜め摺り付け：' + r1(active.maxTaperDeg) + '°（平行シフト ' + r1(Math.abs(active.taperShiftL)) + ' mm ／ 内壁水路開口 ' + r1(active.wallOpenInnerW) + ' mm）')
+        : ('壁内絞り込み：最大 ' + r1(active.maxTaperDeg) + '°（左 ' + r1(Math.abs(active.taperShiftL)) + ' / 右 ' + r1(Math.abs(active.taperShiftR)) + ' mm ／ 内壁水路開口 ' + r1(active.wallOpenInnerW) + ' mm）');
     } else if (active.angleDeg !== 0) {
       $('side-angle-calc').textContent =
         '斜め投影外幅：' + r1(active.projOuterW) + ' mm（直交時 ' + r1(c.outerW) + ' mm）／ 内壁側貫通ズレ：' + r1(Math.abs(active.taperShiftL)) + ' mm';

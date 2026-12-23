@@ -163,11 +163,7 @@
       rectEl(ox + t, oy + t, basin.innerW, basin.innerD, 'basin-void'),
       textEl(ox + p.w / 2, oy + p.h / 2 - 22, '平面図', 'plan-center-title', ' text-anchor="middle"'),
       textEl(ox + p.w / 2, oy + p.h / 2 + 22, '内 ' + fmt(basin.innerW) + '×' + fmt(basin.innerD), 'plan-center-sub', ' text-anchor="middle"'),
-      textEl(ox + p.w / 2, oy + p.h / 2 + 58, '外 ' + fmt(basin.outerW) + '×' + fmt(basin.outerD), 'plan-center-sub', ' text-anchor="middle"'),
-      textEl(ox + p.w / 2, oy + t * 0.62, 'A面(上)', 'face-tag', ' text-anchor="middle"'),
-      textEl(ox + p.w / 2, oy + p.h - t * 0.34, 'C面(下)', 'face-tag', ' text-anchor="middle"'),
-      textEl(ox + t * 0.5, oy + p.h / 2 + 10, 'D面', 'face-tag', ' text-anchor="middle"'),
-      textEl(ox + p.w - t * 0.5, oy + p.h / 2 + 10, 'B面', 'face-tag', ' text-anchor="middle"')
+      textEl(ox + p.w / 2, oy + p.h / 2 + 58, '外 ' + fmt(basin.outerW) + '×' + fmt(basin.outerD), 'plan-center-sub', ' text-anchor="middle"')
     ];
 
     ['top', 'right', 'bottom', 'left'].forEach(function (k) {
@@ -178,6 +174,12 @@
 
     parts.push(rectEl(ox, oy, basin.outerW, basin.outerD, 'basin-outline-stroke'));
     parts.push(rectEl(ox + t, oy + t, basin.innerW, basin.innerD, 'basin-inner-stroke'));
+
+    // Place face tags inside inner void edges so openings never obscure them
+    parts.push(textEl(ox + p.w / 2, oy + t + 32, 'A面(上)', 'face-tag', ' text-anchor="middle"'));
+    parts.push(textEl(ox + p.w / 2, oy + p.h - t - 14, 'C面(下)', 'face-tag', ' text-anchor="middle"'));
+    parts.push(textEl(ox + t + 14, oy + p.h / 2 + 10, 'D面', 'face-tag', ' text-anchor="start"'));
+    parts.push(textEl(ox + p.w - t - 14, oy + p.h / 2 + 10, 'B面', 'face-tag', ' text-anchor="end"'));
 
     var dimPad = 78;
     if (!model.sides.bottom.enabled) {
@@ -204,13 +206,13 @@
 
     // Outer gutter butt-joint profile
     parts.push(rectEl(ox + s.outerLeft, oy + s.openTop, openW, openH, 'side-opening-outer'));
-    // Inner-wall shifted/tapered water channel opening (orange dashed)
-    if (s.hasWallShift && waterH > 0 && s.wallOpenInnerW > 0) {
-      parts.push(rectEl(ox + s.wallOpenInnerL, oy + s.waterTop, s.wallOpenInnerW, waterH, 'diag-inner-opening'));
-    }
     // Outer-face water channel opening (solid blue)
     if (waterW > 0 && waterH > 0) {
       parts.push(rectEl(ox + s.wallOpenOuterL, oy + s.waterTop, waterW, waterH, 'side-opening-water'));
+    }
+    // Inner-wall shifted/tapered water channel opening drawn on top (crisp orange dashed)
+    if (s.hasWallShift && waterH > 0 && s.wallOpenInnerW > 0) {
+      parts.push(rectEl(ox + s.wallOpenInnerL, oy + s.waterTop, s.wallOpenInnerW, waterH, 'diag-inner-opening'));
     }
     parts.push(lineEl(ox + s.uOuterCenter, oy - 24, ox + s.uOuterCenter, oy + s.openBottom + 24, 'center-line'));
 
@@ -385,7 +387,7 @@
     '.gutter-end-line { stroke: #0369a1; stroke-width: 4; stroke-dasharray: 14,8; }',
     '.side-opening-outer { fill: #e0f2fe; fill-opacity: 0.85; stroke: #0369a1; stroke-width: 6; }',
     '.side-opening-water { fill: #7dd3fc; fill-opacity: 0.45; stroke: #0284c7; stroke-width: 3.5; }',
-    '.diag-inner-opening { fill: #fef3c7; fill-opacity: 0.45; stroke: #d97706; stroke-width: 4.5; stroke-dasharray: 16,10; }',
+    '.diag-inner-opening { fill: #fef3c7; fill-opacity: 0.22; stroke: #d97706; stroke-width: 5; stroke-dasharray: 16,10; }',
     '.dim-line { stroke: #334155; stroke-width: 3; }',
     '.dim-ext { stroke: #64748b; stroke-width: 2.2; }',
     '.dim-tick { stroke: #0f172a; stroke-width: 3.5; }',

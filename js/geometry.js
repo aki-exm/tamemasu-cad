@@ -113,6 +113,12 @@
         side: key,
         message: faceName + '：壁内開口の摺り付け角度が ' + round1(m.maxTaperDeg) + '° と急です（目安45°以下）。桝サイズや接続位置を確認してください。'
       });
+    } else if (m.isTapered && m.maxBendDeg > 45.05) {
+      warnings.push({
+        level: 'warn',
+        side: key,
+        message: faceName + '：側溝と壁内開口の折れ角が ' + round1(m.maxBendDeg) + '° と急です（目安45°以下）。斜め角度や接続位置を確認してください。'
+      });
     }
 
     if (side.lidT + side.innerH + side.bottomT > side.outerH + 0.5) {
@@ -224,6 +230,8 @@
     var shiftR = innerR - outerR;
     var degL = Math.atan2(shiftL, wallT) * 180 / Math.PI;
     var degR = Math.atan2(shiftR, wallT) * 180 / Math.PI;
+    var straightInDeg = Math.atan2(shiftToInner, wallT) * 180 / Math.PI;
+    var maxBendDeg = Math.max(Math.abs(degL - straightInDeg), Math.abs(degR - straightInDeg));
 
     return {
       innerL: innerL,
@@ -234,6 +242,8 @@
       degL: degL,
       degR: degR,
       maxDeg: Math.max(Math.abs(degL), Math.abs(degR)),
+      maxBendDeg: maxBendDeg,
+      isParallel: Math.abs(shiftL - shiftR) < 0.5,
       isTapered: Math.abs(shiftL - shiftToInner) > 0.5 || Math.abs(shiftR - shiftToInner) > 0.5,
       hasWallShift: Math.abs(shiftL) > 0.5 || Math.abs(shiftR) > 0.5
     };
@@ -318,6 +328,7 @@
       wallOpenInnerL: taper.innerL,
       wallOpenInnerR: taper.innerR,
       maxTaperDeg: taper.maxDeg,
+      maxBendDeg: taper.maxBendDeg,
       isTapered: taper.isTapered,
       openBottom: openBottom,
       sumpDepth: sumpDepth
@@ -351,6 +362,8 @@
       taperDegL: taper.degL,
       taperDegR: taper.degR,
       maxTaperDeg: taper.maxDeg,
+      maxBendDeg: taper.maxBendDeg,
+      isParallelTaper: taper.isParallel,
       isTapered: taper.isTapered,
       hasWallShift: taper.hasWallShift,
       envelopeLeft: envelopeLeft,
