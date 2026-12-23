@@ -147,7 +147,13 @@
       w.addLine(px + g.inCenter.x, py + g.inCenter.y, px + g.endCenter.x + g.dVec.x * 35, py + g.endCenter.y + g.dVec.y * 35, 'CENTER');
 
       var angLbl = s.angleDeg !== 0 ? ('ANG=' + fmtSignedDim(s.angleDeg) + 'deg') : 'ANG=0deg';
-      var stubLbl = toAsciiSafe(s.config.presetId).toUpperCase() + ' ' + angLbl;
+      var baseName = toAsciiSafe(s.config.presetId).toUpperCase();
+      if (s.config.presetId === 'custom') {
+        var rawLabel = String(s.config.label || '').trim();
+        var isAsciiLabel = rawLabel.length > 0 && /^[\x20-\x7E]+$/.test(rawLabel);
+        baseName = (isAsciiLabel ? rawLabel : 'CUSTOM') + ' ' + fmtDim(s.config.outerW) + 'x' + fmtDim(s.config.outerH);
+      }
+      var stubLbl = baseName + ' ' + angLbl;
       w.addText(px + g.endCenter.x + g.dVec.x * 65, py + g.endCenter.y + g.dVec.y * 65, 26, stubLbl, 'TEXT', 1);
     });
   }
@@ -274,7 +280,8 @@
     var dxf = buildDxfHeaderAndTables(sheetW, sheetH)
       .concat(['0', 'SECTION', '2', 'ENTITIES'], w.entities, ['0', 'ENDSEC', '0', 'EOF']);
 
-    return dxf.join('\n') + '\n';
+    // Official AutoCAD DXF uses CRLF line endings for broadest Windows/Jw_cad compatibility
+    return dxf.join('\r\n') + '\r\n';
   }
 
   function triggerDownload(blob, filename) {
@@ -287,7 +294,7 @@
     setTimeout(function () {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    }, 300);
+    }, 5000);
   }
 
   function exportDXF(model) {

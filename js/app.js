@@ -76,12 +76,36 @@
     };
   }
 
+  function parseNumericInput(raw) {
+    if (String(raw == null ? '' : raw).trim() === '') return null;
+    var n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function mergeStateWithDefaults(parsed) {
+    var def = createDefaultState();
+    if (!parsed || typeof parsed !== 'object') return def;
+
+    var merged = {
+      title: typeof parsed.title === 'string' ? parsed.title : def.title,
+      projectNote: typeof parsed.projectNote === 'string' ? parsed.projectNote : def.projectNote,
+      basin: Object.assign({}, def.basin, parsed.basin && typeof parsed.basin === 'object' ? parsed.basin : {}),
+      sides: {}
+    };
+
+    Object.keys(OPPOSITE_SIDE).forEach(function (k) {
+      var savedSide = parsed.sides && parsed.sides[k] && typeof parsed.sides[k] === 'object' ? parsed.sides[k] : null;
+      merged.sides[k] = Object.assign({}, def.sides[k], savedSide || {});
+    });
+
+    return merged;
+  }
+
   function loadState() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createDefaultState();
-      var parsed = JSON.parse(raw);
-      return (parsed && parsed.basin && parsed.sides) ? parsed : createDefaultState();
+      return mergeStateWithDefaults(JSON.parse(raw));
     } catch (e) {
       return createDefaultState();
     }
@@ -164,6 +188,7 @@
     $('side-enabled').checked = Boolean(s.enabled);
     $('side-enabled-text').textContent = meta.label + ' に側溝を接続する';
     $('side-edge-guide').textContent = '左=' + meta.leftEdgeLabel + ' ／ 右=' + meta.rightEdgeLabel;
+    $('side-fields').disabled = !s.enabled;
     $('side-fields').classList.toggle('disabled', !s.enabled);
 
     $('side-preset').value = s.presetId || 'custom';
@@ -365,14 +390,21 @@
     });
 
     BASIN_DIM_FIELDS.forEach(function (field) {
-      $('basin-' + field).addEventListener('input', function (e) {
-        var val = Number(e.target.value);
-        if (!Number.isFinite(val)) return;
+      var el = $('basin-' + field);
+      el.addEventListener('input', function (e) {
+        var val = parseNumericInput(e.target.value);
+        if (val === null) return;
         state.basin[field] = val;
         if (state.basin.presetId === 'custom') {
           state.basin.label = 'カスタム溜桝 ' + state.basin.innerW + '×' + state.basin.innerD;
         }
         renderAll();
+      });
+      el.addEventListener('blur', function () {
+        if (!currentModel) return;
+        state.basin[field] = currentModel.basin[field];
+        el.value = state.basin[field];
+        saveState(state);
       });
     });
   }
@@ -422,11 +454,19 @@
     });
 
     SIDE_NUM_FIELDS.forEach(function (field) {
-      $('side-' + field).addEventListener('input', function (e) {
-        var val = Number(e.target.value);
-        if (!Number.isFinite(val)) return;
+      var el = $('side-' + field);
+      el.addEventListener('input', function (e) {
+        var val = parseNumericInput(e.target.value);
+        if (val === null) return;
         state.sides[activeSide][field] = val;
         renderAll();
+      });
+      el.addEventListener('blur', function () {
+        if (!currentModel) return;
+        var clean = currentModel.sides[activeSide].config[field];
+        state.sides[activeSide][field] = clean;
+        el.value = clean;
+        saveState(state);
       });
     });
 
@@ -447,9 +487,17 @@
       setActiveAngle(Number(e.target.value) || 0, true);
     });
     $('side-angle').addEventListener('input', function (e) {
-      var deg = Number(e.target.value);
-      if (!Number.isFinite(deg)) return;
+      var deg = parseNumericInput(e.target.value);
+      if (deg === null) return;
       setActiveAngle(deg, false);
+    });
+    $('side-angle').addEventListener('blur', function () {
+      if (!currentModel) return;
+      var clean = currentModel.sides[activeSide].config.angleDeg;
+      state.sides[activeSide].angleDeg = clean;
+      $('side-angle').value = clean;
+      $('side-angle-range').value = Math.max(-45, Math.min(45, clean));
+      saveState(state);
     });
     document.querySelectorAll('.chip-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -536,9 +584,16 @@
     renderAll();
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
+  global.Tamemasu.stateUtil = {
+    mergeStateWithDefaults: mergeStateWithDefaults,
+    parseNumericInput: parseNumericInput
+  };
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   }
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

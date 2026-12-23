@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -9,6 +10,8 @@ const catalog = require('../js/catalog.js');
 const geometry = require('../js/geometry.js');
 const renderer = require('../js/svg-renderer.js');
 const exporters = require('../js/exporters.js');
+require('../js/app.js');
+const stateUtil = globalThis.Tamemasu.stateUtil;
 
 let passed = 0;
 function test(name, fn) {
@@ -133,31 +136,101 @@ test('SVG 5面図レンダリング検証（NaN/undefinedなし・全5面出力�
   assert.ok(previewSvg.includes('data-side="top"'), 'クリック切替用data-side属性あり');
 });
 
-test('AutoCAD R12 (AC1009) DXF 出力の構造・ASCII互換性検証', () => {
+test('AutoCAD R12 (AC1009) DXF 出力の構造・CRLF・手動側溝寸法・ASCII互換性検証 (M2)', () => {
   const model = geometry.buildDrawingModel({
     basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
     sides: {
       top: { enabled: true, presetId: 'jis-u300b', outerW: 400, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', angleDeg: 25 },
-      right: { enabled: true, presetId: 'fpu-300x300', outerW: 420, innerW: 300, outerH: 465, innerH: 300, lidT: 105, bottomT: 60, align: 'center', angleDeg: 0 },
+      right: { enabled: true, presetId: 'custom', label: '既設U字溝', outerW: 410, innerW: 300, outerH: 370, innerH: 300, lidT: 0, bottomT: 70, align: 'center', angleDeg: 0 },
       bottom: { enabled: false },
       left: { enabled: true, presetId: 'reborn-300x400', outerW: 500, innerW: 300, outerH: 545, innerH: 400, lidT: 145, bottomT: 0, align: 'center', angleDeg: -15 }
     }
   });
 
   const dxf = exporters.generateDXF(model);
-  const lines = dxf.trimEnd().split('\n');
+  assert.ok(dxf.includes('\r\n'), 'DXFはCRLF改行であること');
+  assert.ok(dxf.endsWith('EOF\r\n'), 'EOF終端(CRLF)あり');
+  const lines = dxf.slice(0, -2).split('\r\n');
 
   assert.equal(lines.length % 2, 0, 'DXFのグループコードと値のペア数が偶数であること');
   assert.ok(dxf.includes('AC1009'), 'R12バージョン指定');
   assert.ok(dxf.includes('ENTITIES'), 'ENTITIESセクションあり');
-  assert.ok(dxf.endsWith('EOF\n'), 'EOF終端あり');
+  assert.ok(dxf.includes('CUSTOM 410x370 ANG=0deg'), '手動入力側溝の寸法がDXFに反映されること');
   assert.ok(!dxf.includes('NaN'), 'NaNなし');
   assert.ok(!dxf.includes('undefined'), 'undefinedなし');
-  assert.ok(!/[^\x0A\x20-\x7E]/.test(dxf), 'AutoCAD R12文字化け防止のため純ASCIIであること');
+  assert.ok(!/[^\r\n\x20-\x7E]/.test(dxf), 'AutoCAD R12文字化け防止のため純ASCIIであること');
 
   for (const layer of ['OUTLINE', 'HIDDEN', 'OPENING', 'GUTTER', 'CENTER', 'DIM', 'TEXT', 'FRAME']) {
-    assert.ok(dxf.includes('\n' + layer + '\n'), `レイヤー ${layer} が含まれること`);
+    assert.ok(dxf.includes('\r\n' + layer + '\r\n'), `レイヤー ${layer} が含まれること`);
   }
+});
+
+test('既設側溝の内高(innerH)が水路底・泥だめ深さに反映され不整合時は警告 (H1)', () => {
+  const model = geometry.buildDrawingModel({
+    basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
+    sides: {
+      top: { enabled: true, outerW: 400, innerW: 300, outerH: 400, innerH: 250, lidT: 50, bottomT: 60, align: 'center', dropFromTop: 0, angleDeg: 0 },
+      right: { enabled: true, outerW: 400, innerW: 300, outerH: 400, innerH: 380, lidT: 50, bottomT: 60, align: 'center', dropFromTop: 0, angleDeg: 0 },
+      bottom: { enabled: false },
+      left: { enabled: false }
+    }
+  });
+
+  // Top: waterTop=50, waterBottom=min(340, 50+250)=300, sumpDepth=650-300=350
+  assert.equal(model.sides.top.waterBottom, 300);
+  assert.equal(model.sides.top.sumpDepth, 350);
+  // Right: 50 + 380 + 60 = 490 > 400 -> warn
+  assert.ok(model.warnings.some((w) => w.side === 'right' && w.level === 'warn' && w.message.includes('全高')));
+});
+
+test('隣接2面のコーナー干渉・斜め衝突を検出 (M1)', () => {
+  const model = geometry.buildDrawingModel({
+    basin: { innerW: 400, innerD: 400, wallT: 150, innerH: 700, bottomT: 150 },
+    sides: {
+      top: { enabled: true, outerW: 380, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'inner', angleDeg: -20 },
+      left: { enabled: true, outerW: 380, innerW: 300, outerH: 360, innerH: 300, lidT: 0, bottomT: 60, align: 'left', alignRef: 'inner', angleDeg: 20 },
+      right: { enabled: false },
+      bottom: { enabled: false }
+    }
+  });
+
+  assert.ok(model.warnings.some((w) => w.level === 'error' && w.message.includes('コーナー部で干渉')));
+});
+
+test('長い現場名・備考の表題枠内2行折り返しと省略 (M3)', () => {
+  const longNote = '福岡市中央区天神一丁目地内 道路側溝改良および雨水溜桝新設工事（第3工区・既設U字溝接続箇所 No.12-A）詳細確認用';
+  const model = geometry.buildDrawingModel({
+    title: 'とても長い図面タイトル名テスト用溜桝雨水桝構造図面確認シート',
+    projectNote: longNote,
+    basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
+    sides: { top: { enabled: false }, right: { enabled: false }, bottom: { enabled: false }, left: { enabled: false } }
+  });
+
+  const svg = renderer.renderSVG(model, { includeStamp: true });
+  const stampMatch = svg.match(/<g id="title-stamp">[\s\S]*?<\/g>/);
+  assert.ok(stampMatch, '表題枠あり');
+  assert.ok(stampMatch[0].includes('…'), '長文が省略記号で枠内に収められていること');
+  const noteTextCount = (stampMatch[0].match(/class="stamp-note"/g) || []).length;
+  assert.equal(noteTextCount, 2, '備考が2行に折り返されていること');
+});
+
+test('空文字入力の0誤変換防止(H2)・欠損保存データの安全補完(H3)・fieldset無効化(L1)', () => {
+  assert.equal(stateUtil.parseNumericInput(''), null);
+  assert.equal(stateUtil.parseNumericInput('   '), null);
+  assert.equal(stateUtil.parseNumericInput('0'), 0);
+  assert.equal(stateUtil.parseNumericInput('-30'), -30);
+
+  const recovered = stateUtil.mergeStateWithDefaults({
+    basin: { innerW: 700 },
+    sides: { top: { enabled: true, angleDeg: 15 } }
+  });
+  assert.equal(recovered.basin.innerW, 700);
+  assert.equal(recovered.basin.wallT, 150, '欠損した壁厚が初期値補完される');
+  assert.equal(recovered.sides.top.angleDeg, 15);
+  assert.ok(recovered.sides.right && recovered.sides.bottom && recovered.sides.left, '欠損した3面が補完される');
+
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('<fieldset id="side-fields"'), '接続OFF面のキーボード遮断用fieldsetあり');
 });
 
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

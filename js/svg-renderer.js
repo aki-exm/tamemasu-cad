@@ -277,6 +277,37 @@
     ].join('\n');
   }
 
+  function charWeight(ch) {
+    return ch.charCodeAt(0) <= 0x7E ? 1 : 2;
+  }
+
+  function wrapLines(str, maxWeight, maxLines) {
+    var text = String(str == null ? '' : str).replace(/\r?\n/g, ' ').trim();
+    if (!text) return [''];
+    var lines = [];
+    var cur = '';
+    var w = 0;
+
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      var cw = charWeight(ch);
+      if (w + cw > maxWeight) {
+        if (lines.length + 1 >= maxLines) {
+          lines.push(cur.slice(0, Math.max(1, cur.length - 1)) + '…');
+          return lines;
+        }
+        lines.push(cur);
+        cur = ch;
+        w = cw;
+      } else {
+        cur += ch;
+        w += cw;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
   function renderTitleStamp(model, sheetW, sheetH) {
     var b = model.basin;
     var boxW = 920;
@@ -285,19 +316,30 @@
     var y = sheetH - boxH - 40;
     var today = new Date();
     var dateStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
-    var note = model.projectNote ? ('備考：' + model.projectNote) : '※点線＝内壁・底版ライン / 橙破線＝斜め接続時の内壁側開口位置';
+    var titleText = wrapLines(model.title || '溜桝（雨水桝）5面図', 30, 1)[0];
+    var bodyText = wrapLines('溜桝：' + b.label + '（内 ' + fmt(b.innerW) + '×' + fmt(b.innerD) + ' / 外 ' + fmt(b.outerW) + '×' + fmt(b.outerD) + ' / 全高 ' + fmt(b.totalH) + ' / 壁厚 ' + fmt(b.wallT) + '）', 66, 1)[0];
+    var noteRaw = model.projectNote ? ('備考：' + model.projectNote) : '※点線＝内壁・底版ライン / 橙破線＝斜め接続時の内壁側開口位置';
+    var noteLines = wrapLines(noteRaw, 70, 2);
 
-    return [
+    var parts = [
       '<g id="title-stamp">',
       rectEl(x, y, boxW, boxH, 'stamp-box'),
-      lineEl(x, y + 66, x + boxW, y + 66, 'stamp-line'),
-      lineEl(x, y + 130, x + boxW, y + 130, 'stamp-line'),
-      textEl(x + 22, y + 46, model.title || '溜桝（雨水桝）5面図', 'stamp-title', ''),
-      textEl(x + boxW - 22, y + 44, '単位: mm  /  ' + dateStr, 'stamp-meta', ' text-anchor="end"'),
-      textEl(x + 22, y + 108, '溜桝：' + b.label + '（内 ' + fmt(b.innerW) + '×' + fmt(b.innerD) + ' / 外 ' + fmt(b.outerW) + '×' + fmt(b.outerD) + ' / 全高 ' + fmt(b.totalH) + ' / 壁厚 ' + fmt(b.wallT) + '）', 'stamp-body', ''),
-      textEl(x + 22, y + 172, note, 'stamp-note', ''),
-      '</g>'
-    ].join('\n');
+      lineEl(x, y + 60, x + boxW, y + 60, 'stamp-line'),
+      lineEl(x, y + 116, x + boxW, y + 116, 'stamp-line'),
+      textEl(x + 22, y + 43, titleText, 'stamp-title', ''),
+      textEl(x + boxW - 22, y + 41, '単位: mm  /  ' + dateStr, 'stamp-meta', ' text-anchor="end"'),
+      textEl(x + 22, y + 97, bodyText, 'stamp-body', '')
+    ];
+
+    if (noteLines.length === 1) {
+      parts.push(textEl(x + 22, y + 162, noteLines[0], 'stamp-note', ''));
+    } else {
+      parts.push(textEl(x + 22, y + 148, noteLines[0], 'stamp-note', ''));
+      parts.push(textEl(x + 22, y + 178, noteLines[1], 'stamp-note', ''));
+    }
+
+    parts.push('</g>');
+    return parts.join('\n');
   }
 
   var SVG_STYLES = [

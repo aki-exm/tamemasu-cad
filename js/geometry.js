@@ -112,6 +112,14 @@
       });
     }
 
+    if (side.lidT + side.innerH + side.bottomT > side.outerH + 0.5) {
+      warnings.push({
+        level: 'warn',
+        side: key,
+        message: faceName + '：側溝の蓋厚(' + side.lidT + ')＋内高(' + side.innerH + ')＋底板厚(' + side.bottomT + ')が全高(' + side.outerH + 'mm)を超えています。寸法を確認してください。'
+      });
+    }
+
     if (m.openBottom > basin.innerH + 0.5) {
       warnings.push({
         level: 'error',
@@ -251,7 +259,8 @@
     var openTop = side.dropFromTop;
     var openBottom = side.dropFromTop + side.outerH;
     var waterTop = Math.min(openBottom, side.dropFromTop + side.lidT);
-    var waterBottom = Math.max(waterTop, openBottom - side.bottomT);
+    var maxWaterBottom = Math.max(waterTop, openBottom - side.bottomT);
+    var waterBottom = Math.min(maxWaterBottom, waterTop + side.innerH);
     var sumpDepth = basin.innerH - waterBottom;
 
     var metrics = {
@@ -311,6 +320,88 @@
     };
   }
 
+  function cross2d(a, b, c) {
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  }
+
+  function segmentsIntersect(a1, a2, b1, b2) {
+    var d1 = cross2d(a1, a2, b1);
+    var d2 = cross2d(a1, a2, b2);
+    var d3 = cross2d(b1, b2, a1);
+    var d4 = cross2d(b1, b2, a2);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+      return true;
+    }
+    return false;
+  }
+
+  function stubsCollide(s1, s2) {
+    var g1 = s1.planGeom;
+    var g2 = s2.planGeom;
+    var segs1 = [[g1.outOuterL, g1.endOuterL], [g1.outOuterR, g1.endOuterR], [g1.endOuterL, g1.endOuterR]];
+    var segs2 = [[g2.outOuterL, g2.endOuterL], [g2.outOuterR, g2.endOuterR], [g2.endOuterL, g2.endOuterR]];
+    for (var i = 0; i < segs1.length; i++) {
+      for (var j = 0; j < segs2.length; j++) {
+        if (segmentsIntersect(segs1[i][0], segs1[i][1], segs2[j][0], segs2[j][1])) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function collectCornerCollisions(sides, basin, warnings) {
+    var wallT = basin.wallT;
+    var corners = [
+      {
+        label: '上（A面）と左（D面）',
+        s1: 'top',
+        s2: 'left',
+        inWall1: function (s) { return s.envelopeLeft < wallT - 0.5; },
+        inWall2: function (s) { return s.envelopeLeft < wallT - 0.5; }
+      },
+      {
+        label: '上（A面）と右（B面）',
+        s1: 'top',
+        s2: 'right',
+        inWall1: function (s) { return s.envelopeRight > basin.outerW - wallT + 0.5; },
+        inWall2: function (s) { return s.envelopeLeft < wallT - 0.5; }
+      },
+      {
+        label: '下（C面）と右（B面）',
+        s1: 'bottom',
+        s2: 'right',
+        inWall1: function (s) { return s.envelopeRight > basin.outerW - wallT + 0.5; },
+        inWall2: function (s) { return s.envelopeRight > basin.outerD - wallT + 0.5; }
+      },
+      {
+        label: '下（C面）と左（D面）',
+        s1: 'bottom',
+        s2: 'left',
+        inWall1: function (s) { return s.envelopeLeft < wallT - 0.5; },
+        inWall2: function (s) { return s.envelopeRight > basin.outerD - wallT + 0.5; }
+      }
+    ];
+
+    for (var i = 0; i < corners.length; i++) {
+      var c = corners[i];
+      var a = sides[c.s1];
+      var b = sides[c.s2];
+      if (!a.enabled || !b.enabled) continue;
+
+      var vertOverlap = a.openTop < b.openBottom - 0.5 && b.openTop < a.openBottom - 0.5;
+      if (!vertOverlap) continue;
+
+      if ((c.inWall1(a) && c.inWall2(b)) || stubsCollide(a, b)) {
+        warnings.push({
+          level: 'error',
+          side: c.s1,
+          message: c.label + 'の側溝がコーナー部で干渉・衝突しています。接続位置や斜め角度を調整してください。'
+        });
+      }
+    }
+  }
+
   function sideGap(side) {
     var reach = side.enabled ? side.maxReach : 0;
     return Math.max(320, reach + 260);
@@ -326,6 +417,7 @@
       var k = SIDE_KEYS[i];
       sides[k] = computeSideGeometry(k, rawSides[k], basin, warnings);
     }
+    collectCornerCollisions(sides, basin, warnings);
 
     var marginLeft = 280;
     var marginRight = 280;
