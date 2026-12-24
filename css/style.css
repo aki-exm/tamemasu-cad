@@ -196,19 +196,22 @@ select:focus-visible {
 }
 
 .card-summary::-webkit-details-marker,
-.sub-details > summary::-webkit-details-marker {
+.sub-details > summary::-webkit-details-marker,
+.legend-summary::-webkit-details-marker {
   display: none;
 }
 
 .card-summary::before,
-.sub-details > summary::before {
+.sub-details > summary::before,
+.legend-summary::before {
   content: "▸";
   margin-right: 6px;
   color: var(--primary);
 }
 
 .card-details[open] > .card-summary::before,
-.sub-details[open] > summary::before {
+.sub-details[open] > summary::before,
+.legend-details[open] > .legend-summary::before {
   content: "▾";
 }
 
@@ -861,26 +864,12 @@ select:focus-visible {
 .legend-summary {
   display: flex;
   align-items: center;
-  gap: 6px;
   padding: 7px 12px;
   font-size: 0.78rem;
   font-weight: 700;
   color: #334155;
   cursor: pointer;
   list-style: none;
-}
-
-.legend-summary::-webkit-details-marker {
-  display: none;
-}
-
-.legend-summary::before {
-  content: "▸";
-  color: var(--primary);
-}
-
-.legend-details[open] > .legend-summary::before {
-  content: "▾";
 }
 
 .drawing-legend {
@@ -892,6 +881,49 @@ select:focus-visible {
   font-size: 0.76rem;
   font-weight: 600;
   color: #334155;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 11px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.swatch-outer {
+  background: #e0f2fe;
+  border: 2px solid #0369a1;
+}
+
+.swatch-water {
+  background: #7dd3fc;
+  border: 2px solid #0284c7;
+}
+
+.swatch-taper {
+  background: #fef3c7;
+  border: 2px dashed #d97706;
+}
+
+.swatch-hidden,
+.swatch-center {
+  background: transparent;
+  height: 0;
+}
+
+.swatch-hidden {
+  border-top: 2px dashed #64748b;
+}
+
+.swatch-center {
+  border-top: 2px dashed #dc2626;
 }
 
 /* Active Side Quick Bar */
@@ -948,49 +980,6 @@ select:focus-visible {
 
 .btn-jump-editor:hover {
   background: #e0f2fe;
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.swatch {
-  display: inline-block;
-  width: 16px;
-  height: 11px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-.swatch-outer {
-  background: #e0f2fe;
-  border: 2px solid #0369a1;
-}
-
-.swatch-water {
-  background: #7dd3fc;
-  border: 2px solid #0284c7;
-}
-
-.swatch-taper {
-  background: #fef3c7;
-  border: 2px dashed #d97706;
-}
-
-.swatch-hidden,
-.swatch-center {
-  background: transparent;
-  height: 0;
-}
-
-.swatch-hidden {
-  border-top: 2px dashed #64748b;
-}
-
-.swatch-center {
-  border-top: 2px dashed #dc2626;
 }
 
 .svg-stage {

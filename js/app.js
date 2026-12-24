@@ -243,6 +243,13 @@
     });
   }
 
+  function scrollToSideEditor(block) {
+    var card = $('side-config-card');
+    if (card && typeof card.scrollIntoView === 'function') {
+      card.scrollIntoView({ behavior: 'smooth', block: block || 'nearest' });
+    }
+  }
+
   function selectSide(sideKey, scrollToEditor) {
     if (!state.sides[sideKey]) return;
     activeSide = sideKey;
@@ -252,12 +259,7 @@
     document.querySelectorAll('#spec-table-body tr[data-side]').forEach(function (tr) {
       tr.classList.toggle('is-active-side', tr.getAttribute('data-side') === activeSide);
     });
-    if (scrollToEditor) {
-      var card = $('side-config-card');
-      if (card && typeof card.scrollIntoView === 'function') {
-        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
-    }
+    if (scrollToEditor) scrollToSideEditor('nearest');
   }
 
   function updateTabBadges(model) {
@@ -456,9 +458,13 @@
     renderPreviewSvg();
   }
 
-  function copyActiveSideTo(targetKeys, label) {
+  function captureUndo(restoreMessage) {
     undoSnapshot = cloneState(state);
-    undoRestoreMessage = 'コピー前の設定に戻しました。';
+    undoRestoreMessage = restoreMessage;
+  }
+
+  function copyActiveSideTo(targetKeys, label) {
+    captureUndo('コピー前の設定に戻しました。');
     var src = cloneState(state.sides[activeSide]);
     targetKeys.forEach(function (k) {
       state.sides[k] = cloneState(src);
@@ -555,23 +561,22 @@
       }
     });
 
-    $('side-enabled').addEventListener('change', function (e) {
-      state.sides[activeSide].enabled = e.target.checked;
+    function setActiveSideEnabled(enabled) {
+      state.sides[activeSide].enabled = Boolean(enabled);
       syncSideInputs();
       renderAll();
+    }
+
+    $('side-enabled').addEventListener('change', function (e) {
+      setActiveSideEnabled(e.target.checked);
     });
 
     $('btn-enable-side').addEventListener('click', function () {
-      state.sides[activeSide].enabled = true;
-      syncSideInputs();
-      renderAll();
+      setActiveSideEnabled(true);
     });
 
     $('btn-jump-side-editor').addEventListener('click', function () {
-      var card = $('side-config-card');
-      if (card && typeof card.scrollIntoView === 'function') {
-        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      scrollToSideEditor('start');
     });
 
     function applySidePreset(id) {
@@ -719,8 +724,7 @@
     });
 
     $('btn-reset').addEventListener('click', function () {
-      undoSnapshot = cloneState(state);
-      undoRestoreMessage = 'リセット前の設定に戻しました。';
+      captureUndo('リセット前の設定に戻しました。');
       state = createDefaultState();
       activeSide = 'top';
       zoomPct = 100;
