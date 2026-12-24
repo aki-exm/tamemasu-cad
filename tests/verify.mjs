@@ -647,4 +647,43 @@ test('UI/UX改善5件の検証（角度ハイライト・コピーUndo・接続O
   assert.equal(recoveredBad.sides.top.angleDeg, 0, 'NaN文字列の角度が初期値へフォールバックすること');
 });
 
+test('施工必須寸法線（水路開口・水路底深さ・泥だめ・底版厚・壁厚/内法）がSVGとDXF双方に出力されること', () => {
+  const model = geometry.buildDrawingModel({
+    basin: { innerW: 500, innerD: 500, wallT: 150, innerH: 650, bottomT: 150 },
+    sides: {
+      top: { enabled: true, presetId: 'fs-300x300', label: '新FS 300×300', outerW: 410, innerW: 300, outerH: 500, innerH: 300, lidT: 120, bottomT: 80, align: 'left', alignRef: 'outer', offset: 0, dropFromTop: 0, angleDeg: 0 },
+      right: { enabled: true, presetId: 'reborn-300x300', label: '自由勾配 300×300', outerW: 500, innerW: 300, outerH: 445, innerH: 300, lidT: 145, bottomT: 0, align: 'center', alignRef: 'outer', offset: 0, dropFromTop: 0, angleDeg: 0 },
+      bottom: { enabled: false },
+      left: { enabled: false }
+    }
+  });
+
+  const svg = renderer.renderSVG(model, { includeStamp: true, activeSide: 'top' });
+  const topView = svg.match(/<g id="view-top"[\s\S]*?<\/g>/)[0];
+  const planView = svg.match(/<g id="view-plan"[\s\S]*?<\/g>/)[0];
+  const topDims = [...topView.matchAll(/class="dim-text"[^>]*>([^<]+)</g)].map((m) => m[1]);
+  const planDims = [...planView.matchAll(/class="dim-text"[^>]*>([^<]+)</g)].map((m) => m[1]);
+
+  // Top side (fs-300x300 left flush: outerLeft=0, projOuterW=410, wallOpenOuterL=55, projInnerW=300, remain=445, waterBottom=420, sumpDepth=230, bottomT=150, wallT=150, innerW=500)
+  for (const expected of ['55', '300', '445', '410', '390', '420', '230', '150', '500', '800', 'H=800']) {
+    assert.ok(topDims.includes(expected), `上側面図に寸法「${expected}」が出力されること (actual: ${topDims.join(',')})`);
+  }
+  // Plan free sides (bottom & left) show 2-tier dims: wallT=150, inner=500, outer=800
+  assert.ok(planDims.includes('150') && planDims.includes('500') && planDims.includes('800'), '平面図の空き面に壁厚・内法・外形の2段寸法が出ること');
+
+  // DXF also contains the new dimensions and valid structure
+  const dxf = exporters.generateDXF(model);
+  assert.equal(dxf.slice(0, -2).split('\r\n').length % 2, 0, 'DXFのペア数が偶数であること');
+  assert.ok(!dxf.includes('NaN') && !/[^\r\n\x20-\x7E]/.test(dxf), 'DXFが純ASCIIかつNaNなしであること');
+  for (const val of ['55', '300', '445', '420', '230']) {
+    assert.ok(dxf.includes('\r\n' + val + '\r\n'), `DXFに寸法「${val}」が含まれること`);
+  }
+
+  // Check active halo stays inside sheet frame (16..sheetWidth-16, 16..sheetHeight-16)
+  const L = model.layout;
+  assert.ok(L.top.y - 242 >= 16, '上側面図のタイトル・ハイライト枠がシート上枠内に収まること');
+  assert.ok(L.right.x + L.right.w + 292 <= L.sheetWidth - 16, '右側面図の2段高さ寸法がシート右枠内に収まること');
+  assert.ok(L.bottom.y + L.bottom.h + 232 < L.totalHeight - 5, '下側面図の注記が表題枠と重ならないこと');
+});
+
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

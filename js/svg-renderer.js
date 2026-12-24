@@ -180,16 +180,33 @@
     parts.push(textEl(ox + t + 14, oy + p.h / 2 + 10, 'D面', 'face-tag', ' text-anchor="start"'));
     parts.push(textEl(ox + p.w - t - 14, oy + p.h / 2 + 10, 'B面', 'face-tag', ' text-anchor="end"'));
 
-    var dimPad = 78;
+    function emitPlanSpanH(refY, dir) {
+      var innerY = refY + dir * 58;
+      var outerY = refY + dir * 114;
+      parts.push(dimH(ox, ox + t, refY, innerY, fmt(t), 26));
+      parts.push(dimH(ox + t, ox + basin.outerW - t, refY, innerY, fmt(basin.innerW), 28));
+      parts.push(dimH(ox + basin.outerW - t, ox + basin.outerW, refY, innerY, fmt(t), 26));
+      parts.push(dimH(ox, ox + basin.outerW, refY, outerY, fmt(basin.outerW), 30));
+    }
+
+    function emitPlanSpanV(refX, dir) {
+      var innerX = refX + dir * 58;
+      var outerX = refX + dir * 114;
+      parts.push(dimV(oy, oy + t, refX, innerX, fmt(t), 26));
+      parts.push(dimV(oy + t, oy + basin.outerD - t, refX, innerX, fmt(basin.innerD), 28));
+      parts.push(dimV(oy + basin.outerD - t, oy + basin.outerD, refX, innerX, fmt(t), 26));
+      parts.push(dimV(oy, oy + basin.outerD, refX, outerX, fmt(basin.outerD), 30));
+    }
+
     if (!model.sides.bottom.enabled) {
-      parts.push(dimH(ox, ox + basin.outerW, oy + basin.outerD, oy + basin.outerD + dimPad, fmt(basin.outerW), 32));
+      emitPlanSpanH(oy + basin.outerD, 1);
     } else if (!model.sides.top.enabled) {
-      parts.push(dimH(ox, ox + basin.outerW, oy, oy - dimPad, fmt(basin.outerW), 32));
+      emitPlanSpanH(oy, -1);
     }
     if (!model.sides.left.enabled) {
-      parts.push(dimV(oy, oy + basin.outerD, ox, ox - dimPad, fmt(basin.outerD), 32));
+      emitPlanSpanV(ox, -1);
     } else if (!model.sides.right.enabled) {
-      parts.push(dimV(oy, oy + basin.outerD, ox + basin.outerW, ox + basin.outerW + dimPad, fmt(basin.outerD), 32));
+      emitPlanSpanV(ox + basin.outerW, 1);
     }
 
     parts.push('</g>');
@@ -215,28 +232,43 @@
     }
     parts.push(lineEl(ox + s.uOuterCenter, oy - 24, ox + s.uOuterCenter, oy + s.openBottom + 24, 'center-line'));
 
-    var topDimY = oy - 68;
-    if (s.outerLeft > 5) parts.push(dimH(ox, ox + s.outerLeft, oy, topDimY, fmt(s.outerLeft), 28));
-    parts.push(dimH(ox + s.outerLeft, ox + s.outerRight, oy, topDimY, fmt(s.projOuterW), 30));
-    if (w - s.outerRight > 5) parts.push(dimH(ox + s.outerRight, ox + w, oy, topDimY, fmt(w - s.outerRight), 28));
+    // Top 2-tier horizontal dims: inner = water channel opening, outer = outer gutter profile
+    var innerTopY = oy - 68;
+    if (s.wallOpenOuterL > 5) parts.push(dimH(ox, ox + s.wallOpenOuterL, oy, innerTopY, fmt(s.wallOpenOuterL), 25));
+    if (waterW > 0) parts.push(dimH(ox + s.wallOpenOuterL, ox + s.wallOpenOuterR, oy, innerTopY, fmt(s.projInnerW), 27));
+    if (w - s.wallOpenOuterR > 5) parts.push(dimH(ox + s.wallOpenOuterR, ox + w, oy, innerTopY, fmt(w - s.wallOpenOuterR), 25));
 
+    var outerTopY = oy - 122;
+    if (s.outerLeft > 5) parts.push(dimH(ox, ox + s.outerLeft, oy, outerTopY, fmt(s.outerLeft), 26));
+    parts.push(dimH(ox + s.outerLeft, ox + s.outerRight, oy, outerTopY, fmt(s.projOuterW), 28));
+    if (w - s.outerRight > 5) parts.push(dimH(ox + s.outerRight, ox + w, oy, outerTopY, fmt(w - s.outerRight), 26));
+
+    // Left vertical dims: drop, outer gutter height, remaining inner depth, bottom slab thickness
     var leftDimX = ox - 72;
-    if (s.openTop > 1) parts.push(dimV(oy, oy + s.openTop, ox, leftDimX, fmt(s.openTop), 28));
-    parts.push(dimV(oy + s.openTop, oy + s.openBottom, ox, leftDimX, fmt(openH), 30));
+    if (s.openTop > 1) parts.push(dimV(oy, oy + s.openTop, ox, leftDimX, fmt(s.openTop), 26));
+    parts.push(dimV(oy + s.openTop, oy + s.openBottom, ox, leftDimX, fmt(openH), 28));
     if (basin.innerH - s.openBottom > 1) {
-      parts.push(dimV(oy + s.openBottom, oy + basin.innerH, ox, leftDimX, fmt(basin.innerH - s.openBottom), 28));
+      parts.push(dimV(oy + s.openBottom, oy + basin.innerH, ox, leftDimX, fmt(basin.innerH - s.openBottom), 26));
     }
+    if (s.openBottom <= basin.innerH + 0.5) {
+      parts.push(dimV(oy + basin.innerH, oy + h, ox, leftDimX, fmt(basin.bottomT), 26));
+    }
+
+    // Right inner vertical dims: invert depth (top to water bottom) + sump depth
+    var rightInnerX = ox + w + 64;
+    if (s.waterBottom > 1) parts.push(dimV(oy, oy + s.waterBottom, ox + w, rightInnerX, fmt(s.waterBottom), 26));
+    if (s.sumpDepth > 1) parts.push(dimV(oy + s.waterBottom, oy + basin.innerH, ox + w, rightInnerX, fmt(s.sumpDepth), 26));
 
     var offsetStr = s.config.offset ? fmtSigned(s.config.offset) : '';
     var infoLine = s.config.label + '（' + ALIGN_LABELS[s.config.align] + offsetStr + '）';
-    parts.push(textEl(ox + w / 2, oy + h + 118, infoLine, 'side-spec-note', ' text-anchor="middle"'));
+    parts.push(textEl(ox + w / 2, oy + h + 196, infoLine, 'side-spec-note', ' text-anchor="middle"'));
 
     if (s.isTapered) {
-      parts.push(textEl(ox + w / 2, oy + h + 154, '壁内摺付 ' + formatTaperAngles(s) + ' / 内壁開口 ' + fmt(s.wallOpenInnerW) + ' / 泥だめ ' + fmt(s.sumpDepth) + 'mm', 'side-angle-note', ' text-anchor="middle"'));
+      parts.push(textEl(ox + w / 2, oy + h + 232, '壁内摺付 ' + formatTaperAngles(s) + ' / 内壁開口 ' + fmt(s.wallOpenInnerW) + ' / 泥だめ ' + fmt(s.sumpDepth) + 'mm', 'side-angle-note', ' text-anchor="middle"'));
     } else if (s.angleDeg !== 0) {
-      parts.push(textEl(ox + w / 2, oy + h + 154, '斜め接続 ' + fmtSigned(s.angleDeg) + '° / 投影外幅 ' + fmt(s.projOuterW) + ' / 内ズレ ' + fmt(Math.abs(s.taperShiftL)), 'side-angle-note', ' text-anchor="middle"'));
+      parts.push(textEl(ox + w / 2, oy + h + 232, '斜め接続 ' + fmtSigned(s.angleDeg) + '° / 投影外幅 ' + fmt(s.projOuterW) + ' / 内ズレ ' + fmt(Math.abs(s.taperShiftL)), 'side-angle-note', ' text-anchor="middle"'));
     } else {
-      parts.push(textEl(ox + w / 2, oy + h + 154, '泥だめ ' + fmt(s.sumpDepth) + 'mm（内幅' + fmt(s.config.innerW) + '×外高' + fmt(s.config.outerH) + '）', 'side-sub-note', ' text-anchor="middle"'));
+      parts.push(textEl(ox + w / 2, oy + h + 232, '泥だめ ' + fmt(s.sumpDepth) + 'mm（内幅' + fmt(s.config.innerW) + '×外高' + fmt(s.config.outerH) + '）', 'side-sub-note', ' text-anchor="middle"'));
     }
 
     return parts.join('\n');
@@ -259,11 +291,11 @@
     ];
 
     if (isActive) {
-      parts.push(rectEl(ox - 110, oy - 180, w + 220, h + 365, 'active-view-halo'));
+      parts.push(rectEl(ox - 120, oy - 242, w + (s.enabled ? 345 : 250), h + 500, 'active-view-halo'));
     }
 
     parts.push(
-      '<text x="' + f(ox + w / 2) + '" y="' + f(oy - 135) + '" class="' + (isActive ? 'view-title view-title-active' : 'view-title') + '" text-anchor="middle">' + esc(sideMeta.label) + (isActive ? '<tspan class="active-badge">【編集中】</tspan>' : '') + '</text>',
+      '<text x="' + f(ox + w / 2) + '" y="' + f(oy - 186) + '" class="' + (isActive ? 'view-title view-title-active' : 'view-title') + '" text-anchor="middle">' + esc(sideMeta.label) + (isActive ? '<tspan class="active-badge">【編集中】</tspan>' : '') + '</text>',
       textEl(ox, oy - 14, '◀ ' + sideMeta.leftEdgeLabel, 'edge-tag', ' text-anchor="start"'),
       textEl(ox + w, oy - 14, sideMeta.rightEdgeLabel + ' ▶', 'edge-tag', ' text-anchor="end"'),
       rectEl(ox, oy, w, h, 'side-body-fill'),
@@ -281,9 +313,16 @@
       parts.push(dimV(oy + basin.innerH, oy + h, ox, ox - 72, fmt(basin.bottomT), 28));
     }
 
-    parts.push(dimV(oy, oy + h, ox + w, ox + w + 78, 'H=' + fmt(h), 30));
+    var rightOuterX = ox + w + (s.enabled ? 168 : 78);
+    parts.push(dimV(oy, oy + h, ox + w, rightOuterX, 'H=' + fmt(h), 28));
     parts.push(rectEl(ox, oy, w, h, 'basin-outline-stroke'));
-    parts.push(dimH(ox, ox + w, oy + h, oy + h + 66, fmt(w), 32));
+
+    // Bottom 2-tier horizontal dims: inner = wallT / inner span / wallT, outer = total width
+    var botInnerY = oy + h + 56;
+    parts.push(dimH(ox, ox + t, oy + h, botInnerY, fmt(t), 25));
+    parts.push(dimH(ox + t, ox + w - t, oy + h, botInnerY, fmt(w - t * 2), 27));
+    parts.push(dimH(ox + w - t, ox + w, oy + h, botInnerY, fmt(t), 25));
+    parts.push(dimH(ox, ox + w, oy + h, oy + h + 114, fmt(w), 30));
     parts.push('</g>');
     return parts.join('\n');
   }

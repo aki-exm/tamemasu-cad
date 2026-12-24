@@ -550,9 +550,9 @@
     });
   }
 
-  function sideGap(side) {
+  function sideGap(side, minGap, stubPad) {
     var reach = side.enabled ? side.maxReach : 0;
-    return Math.max(320, reach + 260);
+    return Math.max(minGap, reach + stubPad);
   }
 
   function buildDrawingModel(state) {
@@ -568,14 +568,14 @@
     collectCornerCollisions(sides, basin, warnings);
 
     var marginLeft = 280;
-    var marginRight = 280;
-    var marginTop = 290;
-    var marginBottom = 280;
+    var marginRight = 340;
+    var marginTop = 320;
+    var marginBottom = 340;
 
-    var gapTop = sideGap(sides.top);
-    var gapBottom = sideGap(sides.bottom);
-    var gapLeft = sideGap(sides.left);
-    var gapRight = sideGap(sides.right);
+    var gapTop = sideGap(sides.top, 400, 340);
+    var gapBottom = sideGap(sides.bottom, 380, 320);
+    var gapLeft = sideGap(sides.left, 400, 340);
+    var gapRight = sideGap(sides.right, 360, 280);
 
     var planX = marginLeft + basin.outerD + gapLeft;
     var planY = marginTop + basin.totalH + gapTop;
