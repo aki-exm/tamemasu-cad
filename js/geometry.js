@@ -255,24 +255,7 @@
     };
   }
 
-  function computeSideGeometry(key, sideInput, basin, warnings) {
-    var side = sanitizeSide(key, sideInput);
-    var fv = getFaceVectors(key, basin);
-    var faceOuterW = fv.faceOuterW;
-    var faceInnerW = fv.faceInnerW;
-    var wallT = basin.wallT;
-
-    if (!side.enabled) {
-      return {
-        key: key,
-        enabled: false,
-        config: side,
-        faceOuterW: faceOuterW,
-        faceInnerW: faceInnerW,
-        stubLen: 0
-      };
-    }
-
+  function computeHorizontalOpening(side, fv, wallT) {
     var rad = side.angleDeg * Math.PI / 180;
     var cosA = Math.cos(rad);
     var sinA = Math.sin(rad);
@@ -290,15 +273,15 @@
 
     // alignRef='outer': align outermost edge of gutter flush with outermost edge of basin (0 / faceOuterW)
     // alignRef='inner': align inner water channel edge flush with basin inner wall (wallT / wallT + faceInnerW)
-    var uOuterCenter = faceOuterW / 2 + side.offset;
+    var uOuterCenter = fv.faceOuterW / 2 + side.offset;
     if (side.align === 'left') {
       uOuterCenter = side.alignRef === 'inner'
         ? (wallT + projInnerW / 2 + side.offset)
         : (projOuterW / 2 + side.offset);
     } else if (side.align === 'right') {
       uOuterCenter = side.alignRef === 'inner'
-        ? (wallT + faceInnerW - projInnerW / 2 + side.offset)
-        : (faceOuterW - projOuterW / 2 + side.offset);
+        ? (wallT + fv.faceInnerW - projInnerW / 2 + side.offset)
+        : (fv.faceOuterW - projOuterW / 2 + side.offset);
     }
 
     var outerLeft = uOuterCenter - projOuterW / 2;
@@ -309,47 +292,12 @@
     // Natural straight-through lateral shift across basin wall thickness wallT
     var dDotT = dVec.x * fv.tVec.x + dVec.y * fv.tVec.y;
     var shiftToInner = -wallT * (dDotT / cosA);
-    var taper = computeWallTaper(innerChanLeft, innerChanRight, shiftToInner, projInnerW, wallT, faceOuterW, faceInnerW);
-
-    var envelopeLeft = Math.min(innerChanLeft, taper.innerL);
-    var envelopeRight = Math.max(innerChanRight, taper.innerR);
-
-    var openTop = side.dropFromTop;
-    var openBottom = side.dropFromTop + side.outerH;
-    var waterTop = Math.min(openBottom, side.dropFromTop + side.lidT);
-    var maxWaterBottom = Math.max(waterTop, openBottom - side.bottomT);
-    var waterBottom = Math.min(maxWaterBottom, waterTop + side.innerH);
-    var sumpDepth = basin.innerH - waterBottom;
-
-    var metrics = {
-      faceOuterW: faceOuterW,
-      faceInnerW: faceInnerW,
-      projOuterW: projOuterW,
-      projInnerW: projInnerW,
-      uOuterCenter: uOuterCenter,
-      outerLeft: outerLeft,
-      outerRight: outerRight,
-      wallOpenOuterL: innerChanLeft,
-      wallOpenOuterR: innerChanRight,
-      wallOpenInnerL: taper.innerL,
-      wallOpenInnerR: taper.innerR,
-      maxTaperDeg: taper.maxDeg,
-      maxBendDeg: taper.maxBendDeg,
-      isTapered: taper.isTapered,
-      openBottom: openBottom,
-      sumpDepth: sumpDepth
-    };
-
-    var stub = buildPlanStub(fv, side, metrics, wallT, dVec, pVec, tanA);
-    collectSideWarnings(key, side, basin, metrics, warnings);
+    var taper = computeWallTaper(innerChanLeft, innerChanRight, shiftToInner, projInnerW, wallT, fv.faceOuterW, fv.faceInnerW);
 
     return {
-      key: key,
-      enabled: true,
-      config: side,
-      faceOuterW: faceOuterW,
-      faceInnerW: faceInnerW,
-      angleDeg: side.angleDeg,
+      dVec: dVec,
+      pVec: pVec,
+      tanA: tanA,
       projOuterW: projOuterW,
       projInnerW: projInnerW,
       uOuterCenter: uOuterCenter,
@@ -358,8 +306,86 @@
       outerRight: outerRight,
       innerChanLeft: innerChanLeft,
       innerChanRight: innerChanRight,
-      wallOpenOuterL: innerChanLeft,
-      wallOpenOuterR: innerChanRight,
+      taper: taper,
+      envelopeLeft: Math.min(innerChanLeft, taper.innerL),
+      envelopeRight: Math.max(innerChanRight, taper.innerR)
+    };
+  }
+
+  function computeVerticalOpening(side, basin) {
+    var openTop = side.dropFromTop;
+    var openBottom = side.dropFromTop + side.outerH;
+    var waterTop = Math.min(openBottom, side.dropFromTop + side.lidT);
+    var maxWaterBottom = Math.max(waterTop, openBottom - side.bottomT);
+    var waterBottom = Math.min(maxWaterBottom, waterTop + side.innerH);
+    return {
+      openTop: openTop,
+      openBottom: openBottom,
+      waterTop: waterTop,
+      waterBottom: waterBottom,
+      sumpDepth: basin.innerH - waterBottom
+    };
+  }
+
+  function computeSideGeometry(key, sideInput, basin, warnings) {
+    var side = sanitizeSide(key, sideInput);
+    var fv = getFaceVectors(key, basin);
+    var wallT = basin.wallT;
+
+    if (!side.enabled) {
+      return {
+        key: key,
+        enabled: false,
+        config: side,
+        faceOuterW: fv.faceOuterW,
+        faceInnerW: fv.faceInnerW,
+        stubLen: 0
+      };
+    }
+
+    var horiz = computeHorizontalOpening(side, fv, wallT);
+    var vert = computeVerticalOpening(side, basin);
+    var taper = horiz.taper;
+
+    var metrics = {
+      faceOuterW: fv.faceOuterW,
+      faceInnerW: fv.faceInnerW,
+      projOuterW: horiz.projOuterW,
+      projInnerW: horiz.projInnerW,
+      uOuterCenter: horiz.uOuterCenter,
+      outerLeft: horiz.outerLeft,
+      outerRight: horiz.outerRight,
+      wallOpenOuterL: horiz.innerChanLeft,
+      wallOpenOuterR: horiz.innerChanRight,
+      wallOpenInnerL: taper.innerL,
+      wallOpenInnerR: taper.innerR,
+      maxTaperDeg: taper.maxDeg,
+      maxBendDeg: taper.maxBendDeg,
+      isTapered: taper.isTapered,
+      openBottom: vert.openBottom,
+      sumpDepth: vert.sumpDepth
+    };
+
+    var stub = buildPlanStub(fv, side, metrics, wallT, horiz.dVec, horiz.pVec, horiz.tanA);
+    collectSideWarnings(key, side, basin, metrics, warnings);
+
+    return {
+      key: key,
+      enabled: true,
+      config: side,
+      faceOuterW: fv.faceOuterW,
+      faceInnerW: fv.faceInnerW,
+      angleDeg: side.angleDeg,
+      projOuterW: horiz.projOuterW,
+      projInnerW: horiz.projInnerW,
+      uOuterCenter: horiz.uOuterCenter,
+      shiftToInner: horiz.shiftToInner,
+      outerLeft: horiz.outerLeft,
+      outerRight: horiz.outerRight,
+      innerChanLeft: horiz.innerChanLeft,
+      innerChanRight: horiz.innerChanRight,
+      wallOpenOuterL: horiz.innerChanLeft,
+      wallOpenOuterR: horiz.innerChanRight,
       wallOpenInnerL: taper.innerL,
       wallOpenInnerR: taper.innerR,
       wallOpenInnerW: taper.innerW,
@@ -372,15 +398,15 @@
       isParallelTaper: taper.isParallel,
       isTapered: taper.isTapered,
       hasWallShift: taper.hasWallShift,
-      envelopeLeft: envelopeLeft,
-      envelopeRight: envelopeRight,
-      leftRemainOuter: outerLeft,
-      rightRemainOuter: faceOuterW - outerRight,
-      openTop: openTop,
-      openBottom: openBottom,
-      waterTop: waterTop,
-      waterBottom: waterBottom,
-      sumpDepth: sumpDepth,
+      envelopeLeft: horiz.envelopeLeft,
+      envelopeRight: horiz.envelopeRight,
+      leftRemainOuter: horiz.outerLeft,
+      rightRemainOuter: fv.faceOuterW - horiz.outerRight,
+      openTop: vert.openTop,
+      openBottom: vert.openBottom,
+      waterTop: vert.waterTop,
+      waterBottom: vert.waterBottom,
+      sumpDepth: vert.sumpDepth,
       stubLen: stub.stubLen,
       maxReach: stub.maxReach,
       planGeom: stub.planGeom

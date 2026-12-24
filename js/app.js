@@ -547,7 +547,7 @@
     });
   }
 
-  function bindSideEvents() {
+  function bindSideSelectionEvents() {
     document.querySelectorAll('.side-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
         selectSide(btn.getAttribute('data-side'), false);
@@ -587,23 +587,17 @@
       }
     });
 
+    $('btn-jump-side-editor').addEventListener('click', function () {
+      scrollToSideEditor('start');
+    });
+  }
+
+  function bindSideGutterEvents() {
     function setActiveSideEnabled(enabled) {
       state.sides[activeSide].enabled = Boolean(enabled);
       syncSideInputs();
       renderAll();
     }
-
-    $('side-enabled').addEventListener('change', function (e) {
-      setActiveSideEnabled(e.target.checked);
-    });
-
-    $('btn-enable-side').addEventListener('click', function () {
-      setActiveSideEnabled(true);
-    });
-
-    $('btn-jump-side-editor').addEventListener('click', function () {
-      scrollToSideEditor('start');
-    });
 
     function applySidePreset(id) {
       var s = state.sides[activeSide];
@@ -619,16 +613,20 @@
       renderAll();
     }
 
+    $('side-enabled').addEventListener('change', function (e) {
+      setActiveSideEnabled(e.target.checked);
+    });
+    $('btn-enable-side').addEventListener('click', function () {
+      setActiveSideEnabled(true);
+    });
     $('side-preset').addEventListener('change', function (e) {
       applySidePreset(e.target.value);
     });
-
     document.querySelectorAll('.gutter-chip').forEach(function (btn) {
       btn.addEventListener('click', function () {
         applySidePreset(btn.getAttribute('data-gutter'));
       });
     });
-
     $('side-label').addEventListener('input', function (e) {
       state.sides[activeSide].label = e.target.value;
       renderAll();
@@ -650,7 +648,9 @@
         saveState(state);
       });
     });
+  }
 
+  function bindSidePlacementEvents() {
     document.querySelectorAll('.align-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         state.sides[activeSide].align = btn.getAttribute('data-align');
@@ -695,6 +695,12 @@
       var others = Object.keys(OPPOSITE_SIDE).filter(function (k) { return k !== activeSide; });
       copyActiveSideTo(others, getSideMeta(activeSide).shortLabel + ' の設定を全4面へ反映しました');
     });
+  }
+
+  function bindSideEvents() {
+    bindSideSelectionEvents();
+    bindSideGutterEvents();
+    bindSidePlacementEvents();
   }
 
   function setActiveAngle(rawDeg, syncNumericInput) {

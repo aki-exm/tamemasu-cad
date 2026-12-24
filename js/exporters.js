@@ -4,7 +4,6 @@
 
   var Tamemasu = global.Tamemasu = global.Tamemasu || {};
 
-  var STAMP_BAND_H = 230;
   var DEFAULT_DXF_SIDES = [
     { key: 'top', dxfLabel: 'SIDE-A (TOP)' },
     { key: 'right', dxfLabel: 'SIDE-B (RIGHT)' },
@@ -259,8 +258,8 @@
 
   // Generate AutoCAD R12 (AC1009) DXF in real 1:1 mm coordinates
   function generateDXF(model) {
-    var sheetW = model.layout.totalWidth;
-    var sheetH = model.layout.totalHeight + STAMP_BAND_H;
+    var sheetW = model.layout.sheetWidth;
+    var sheetH = model.layout.sheetHeight;
     var w = createDxfWriter(sheetH);
     var L = model.layout;
     var b = model.basin;
@@ -330,8 +329,8 @@
 
   function exportPNG(model, onError, onDone) {
     var svgText = Tamemasu.renderer.renderSVG(model, { includeStamp: true });
-    var sheetW = model.layout.totalWidth;
-    var sheetH = model.layout.totalHeight + STAMP_BAND_H;
+    var sheetW = model.layout.sheetWidth;
+    var sheetH = model.layout.sheetHeight;
     var size = computePngSize(sheetW, sheetH);
     var outW = size.width;
     var outH = size.height;

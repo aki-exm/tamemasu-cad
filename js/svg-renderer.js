@@ -4,7 +4,6 @@
 
   var Tamemasu = global.Tamemasu = global.Tamemasu || {};
 
-  var STAMP_BAND_H = 230;
   var ALIGN_LABELS = { center: '中央', left: '左端', right: '右端' };
   var DEFAULT_SIDE_META = [
     { key: 'top', label: '上側面（A面）', leftEdgeLabel: 'D側', rightEdgeLabel: 'B側' },
@@ -418,8 +417,8 @@
   function renderSVG(model, options) {
     var opts = options || {};
     var sideMetaList = (Tamemasu.catalog && Tamemasu.catalog.SIDE_META) || DEFAULT_SIDE_META;
-    var sheetW = model.layout.totalWidth;
-    var sheetH = model.layout.totalHeight + STAMP_BAND_H;
+    var sheetW = model.layout.sheetWidth;
+    var sheetH = model.layout.sheetHeight;
 
     var body = [
       '<?xml version="1.0" encoding="UTF-8"?>',

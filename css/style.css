@@ -751,12 +751,6 @@ select:focus-visible {
   border-radius: var(--radius);
 }
 
-.toolbar-info {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
 .print-scale-controls {
   display: flex;
   flex-wrap: wrap;
