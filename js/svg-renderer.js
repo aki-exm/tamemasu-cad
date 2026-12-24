@@ -150,6 +150,30 @@
     return out.join('\n');
   }
 
+  function dimSpan3H(parts, ox, w, left, right, centerVal, refY, dimY, sideFs, centerFs) {
+    if (left > 5) parts.push(dimH(ox, ox + left, refY, dimY, fmt(left), sideFs));
+    if (right > left) parts.push(dimH(ox + left, ox + right, refY, dimY, fmt(centerVal), centerFs));
+    if (w - right > 5) parts.push(dimH(ox + right, ox + w, refY, dimY, fmt(w - right), sideFs));
+  }
+
+  function dimWallPairH(parts, ox, w, t, refY, dir) {
+    var innerY = refY + dir * 58;
+    var outerY = refY + dir * 114;
+    parts.push(dimH(ox, ox + t, refY, innerY, fmt(t), 25));
+    parts.push(dimH(ox + t, ox + w - t, refY, innerY, fmt(w - t * 2), 27));
+    parts.push(dimH(ox + w - t, ox + w, refY, innerY, fmt(t), 25));
+    parts.push(dimH(ox, ox + w, refY, outerY, fmt(w), 30));
+  }
+
+  function dimWallPairV(parts, oy, h, t, refX, dir) {
+    var innerX = refX + dir * 58;
+    var outerX = refX + dir * 114;
+    parts.push(dimV(oy, oy + t, refX, innerX, fmt(t), 25));
+    parts.push(dimV(oy + t, oy + h - t, refX, innerX, fmt(h - t * 2), 27));
+    parts.push(dimV(oy + h - t, oy + h, refX, innerX, fmt(t), 25));
+    parts.push(dimV(oy, oy + h, refX, outerX, fmt(h), 30));
+  }
+
   function renderPlanView(model) {
     var basin = model.basin;
     var p = model.layout.plan;
@@ -180,33 +204,15 @@
     parts.push(textEl(ox + t + 14, oy + p.h / 2 + 10, 'D面', 'face-tag', ' text-anchor="start"'));
     parts.push(textEl(ox + p.w - t - 14, oy + p.h / 2 + 10, 'B面', 'face-tag', ' text-anchor="end"'));
 
-    function emitPlanSpanH(refY, dir) {
-      var innerY = refY + dir * 58;
-      var outerY = refY + dir * 114;
-      parts.push(dimH(ox, ox + t, refY, innerY, fmt(t), 26));
-      parts.push(dimH(ox + t, ox + basin.outerW - t, refY, innerY, fmt(basin.innerW), 28));
-      parts.push(dimH(ox + basin.outerW - t, ox + basin.outerW, refY, innerY, fmt(t), 26));
-      parts.push(dimH(ox, ox + basin.outerW, refY, outerY, fmt(basin.outerW), 30));
-    }
-
-    function emitPlanSpanV(refX, dir) {
-      var innerX = refX + dir * 58;
-      var outerX = refX + dir * 114;
-      parts.push(dimV(oy, oy + t, refX, innerX, fmt(t), 26));
-      parts.push(dimV(oy + t, oy + basin.outerD - t, refX, innerX, fmt(basin.innerD), 28));
-      parts.push(dimV(oy + basin.outerD - t, oy + basin.outerD, refX, innerX, fmt(t), 26));
-      parts.push(dimV(oy, oy + basin.outerD, refX, outerX, fmt(basin.outerD), 30));
-    }
-
     if (!model.sides.bottom.enabled) {
-      emitPlanSpanH(oy + basin.outerD, 1);
+      dimWallPairH(parts, ox, basin.outerW, t, oy + basin.outerD, 1);
     } else if (!model.sides.top.enabled) {
-      emitPlanSpanH(oy, -1);
+      dimWallPairH(parts, ox, basin.outerW, t, oy, -1);
     }
     if (!model.sides.left.enabled) {
-      emitPlanSpanV(ox, -1);
+      dimWallPairV(parts, oy, basin.outerD, t, ox, -1);
     } else if (!model.sides.right.enabled) {
-      emitPlanSpanV(ox + basin.outerW, 1);
+      dimWallPairV(parts, oy, basin.outerD, t, ox + basin.outerW, 1);
     }
 
     parts.push('</g>');
@@ -233,15 +239,8 @@
     parts.push(lineEl(ox + s.uOuterCenter, oy - 24, ox + s.uOuterCenter, oy + s.openBottom + 24, 'center-line'));
 
     // Top 2-tier horizontal dims: inner = water channel opening, outer = outer gutter profile
-    var innerTopY = oy - 68;
-    if (s.wallOpenOuterL > 5) parts.push(dimH(ox, ox + s.wallOpenOuterL, oy, innerTopY, fmt(s.wallOpenOuterL), 25));
-    if (waterW > 0) parts.push(dimH(ox + s.wallOpenOuterL, ox + s.wallOpenOuterR, oy, innerTopY, fmt(s.projInnerW), 27));
-    if (w - s.wallOpenOuterR > 5) parts.push(dimH(ox + s.wallOpenOuterR, ox + w, oy, innerTopY, fmt(w - s.wallOpenOuterR), 25));
-
-    var outerTopY = oy - 122;
-    if (s.outerLeft > 5) parts.push(dimH(ox, ox + s.outerLeft, oy, outerTopY, fmt(s.outerLeft), 26));
-    parts.push(dimH(ox + s.outerLeft, ox + s.outerRight, oy, outerTopY, fmt(s.projOuterW), 28));
-    if (w - s.outerRight > 5) parts.push(dimH(ox + s.outerRight, ox + w, oy, outerTopY, fmt(w - s.outerRight), 26));
+    dimSpan3H(parts, ox, w, s.wallOpenOuterL, s.wallOpenOuterR, s.projInnerW, oy, oy - 68, 25, 27);
+    dimSpan3H(parts, ox, w, s.outerLeft, s.outerRight, s.projOuterW, oy, oy - 122, 26, 28);
 
     // Left vertical dims: drop, outer gutter height, remaining inner depth, bottom slab thickness
     var leftDimX = ox - 72;
@@ -318,11 +317,7 @@
     parts.push(rectEl(ox, oy, w, h, 'basin-outline-stroke'));
 
     // Bottom 2-tier horizontal dims: inner = wallT / inner span / wallT, outer = total width
-    var botInnerY = oy + h + 56;
-    parts.push(dimH(ox, ox + t, oy + h, botInnerY, fmt(t), 25));
-    parts.push(dimH(ox + t, ox + w - t, oy + h, botInnerY, fmt(w - t * 2), 27));
-    parts.push(dimH(ox + w - t, ox + w, oy + h, botInnerY, fmt(t), 25));
-    parts.push(dimH(ox, ox + w, oy + h, oy + h + 114, fmt(w), 30));
+    dimWallPairH(parts, ox, w, t, oy + h, 1);
     parts.push('</g>');
     return parts.join('\n');
   }

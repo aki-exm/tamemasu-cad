@@ -115,6 +115,30 @@
     };
   }
 
+  function emitDxfSpan3H(w, ox, vw, left, right, centerVal, refY, dimY, sideFs, centerFs) {
+    if (left > 5) w.addDimH(ox, ox + left, refY, dimY, fmtDim(left), sideFs);
+    if (right > left) w.addDimH(ox + left, ox + right, refY, dimY, fmtDim(centerVal), centerFs);
+    if (vw - right > 5) w.addDimH(ox + right, ox + vw, refY, dimY, fmtDim(vw - right), sideFs);
+  }
+
+  function emitDxfWallPairH(w, ox, vw, t, refY, dir) {
+    var innerY = refY + dir * 58;
+    var outerY = refY + dir * 114;
+    w.addDimH(ox, ox + t, refY, innerY, fmtDim(t), 24);
+    w.addDimH(ox + t, ox + vw - t, refY, innerY, fmtDim(vw - t * 2), 26);
+    w.addDimH(ox + vw - t, ox + vw, refY, innerY, fmtDim(t), 24);
+    w.addDimH(ox, ox + vw, refY, outerY, fmtDim(vw), 28);
+  }
+
+  function emitDxfWallPairV(w, oy, vh, t, refX, dir) {
+    var innerX = refX + dir * 58;
+    var outerX = refX + dir * 114;
+    w.addDimV(oy, oy + t, refX, innerX, fmtDim(t), 24);
+    w.addDimV(oy + t, oy + vh - t, refX, innerX, fmtDim(vh - t * 2), 26);
+    w.addDimV(oy + vh - t, oy + vh, refX, innerX, fmtDim(t), 24);
+    w.addDimV(oy, oy + vh, refX, outerX, fmtDim(vh), 28);
+  }
+
   function emitDxfPlanView(w, model) {
     var b = model.basin;
     var px = model.layout.plan.x;
@@ -164,33 +188,15 @@
       w.addText(px + g.endCenter.x + g.dVec.x * 65, py + g.endCenter.y + g.dVec.y * 65, 26, stubLbl, 'TEXT', 1);
     });
 
-    function emitDxfPlanSpanH(refY, dir) {
-      var innerY = refY + dir * 58;
-      var outerY = refY + dir * 114;
-      w.addDimH(px, px + t, refY, innerY, fmtDim(t), 24);
-      w.addDimH(px + t, px + b.outerW - t, refY, innerY, fmtDim(b.innerW), 26);
-      w.addDimH(px + b.outerW - t, px + b.outerW, refY, innerY, fmtDim(t), 24);
-      w.addDimH(px, px + b.outerW, refY, outerY, fmtDim(b.outerW), 28);
-    }
-
-    function emitDxfPlanSpanV(refX, dir) {
-      var innerX = refX + dir * 58;
-      var outerX = refX + dir * 114;
-      w.addDimV(py, py + t, refX, innerX, fmtDim(t), 24);
-      w.addDimV(py + t, py + b.outerD - t, refX, innerX, fmtDim(b.innerD), 26);
-      w.addDimV(py + b.outerD - t, py + b.outerD, refX, innerX, fmtDim(t), 24);
-      w.addDimV(py, py + b.outerD, refX, outerX, fmtDim(b.outerD), 28);
-    }
-
     if (!model.sides.bottom.enabled) {
-      emitDxfPlanSpanH(py + b.outerD, 1);
+      emitDxfWallPairH(w, px, b.outerW, t, py + b.outerD, 1);
     } else if (!model.sides.top.enabled) {
-      emitDxfPlanSpanH(py, -1);
+      emitDxfWallPairH(w, px, b.outerW, t, py, -1);
     }
     if (!model.sides.left.enabled) {
-      emitDxfPlanSpanV(px, -1);
+      emitDxfWallPairV(w, py, b.outerD, t, px, -1);
     } else if (!model.sides.right.enabled) {
-      emitDxfPlanSpanV(px + b.outerW, 1);
+      emitDxfWallPairV(w, py, b.outerD, t, px + b.outerW, 1);
     }
   }
 
@@ -225,15 +231,8 @@
       }
       w.addLine(ox + side.uOuterCenter, oy - 24, ox + side.uOuterCenter, oy + side.openBottom + 24, 'CENTER');
 
-      var innerTopY = oy - 68;
-      if (side.wallOpenOuterL > 5) w.addDimH(ox, ox + side.wallOpenOuterL, oy, innerTopY, fmtDim(side.wallOpenOuterL), 24);
-      if (waterW > 0) w.addDimH(ox + side.wallOpenOuterL, ox + side.wallOpenOuterR, oy, innerTopY, fmtDim(side.projInnerW), 26);
-      if (vw - side.wallOpenOuterR > 5) w.addDimH(ox + side.wallOpenOuterR, ox + vw, oy, innerTopY, fmtDim(vw - side.wallOpenOuterR), 24);
-
-      var outerTopY = oy - 122;
-      if (side.outerLeft > 5) w.addDimH(ox, ox + side.outerLeft, oy, outerTopY, fmtDim(side.outerLeft), 25);
-      w.addDimH(ox + side.outerLeft, ox + side.outerRight, oy, outerTopY, fmtDim(side.projOuterW), 27);
-      if (vw - side.outerRight > 5) w.addDimH(ox + side.outerRight, ox + vw, oy, outerTopY, fmtDim(vw - side.outerRight), 25);
+      emitDxfSpan3H(w, ox, vw, side.wallOpenOuterL, side.wallOpenOuterR, side.projInnerW, oy, oy - 68, 24, 26);
+      emitDxfSpan3H(w, ox, vw, side.outerLeft, side.outerRight, side.projOuterW, oy, oy - 122, 25, 27);
 
       var leftDimX = ox - 72;
       if (side.openTop > 1) w.addDimV(oy, oy + side.openTop, ox, leftDimX, fmtDim(side.openTop), 25);
@@ -260,12 +259,7 @@
 
     var rightOuterX = ox + vw + (side.enabled ? 168 : 78);
     w.addDimV(oy, oy + vh, ox + vw, rightOuterX, 'H=' + fmtDim(vh), 28);
-
-    var botInnerY = oy + vh + 56;
-    w.addDimH(ox, ox + t, oy + vh, botInnerY, fmtDim(t), 24);
-    w.addDimH(ox + t, ox + vw - t, oy + vh, botInnerY, fmtDim(vw - t * 2), 26);
-    w.addDimH(ox + vw - t, ox + vw, oy + vh, botInnerY, fmtDim(t), 24);
-    w.addDimH(ox, ox + vw, oy + vh, oy + vh + 114, fmtDim(vw), 28);
+    emitDxfWallPairH(w, ox, vw, t, oy + vh, 1);
   }
 
   function buildDxfHeaderAndTables(sheetW, sheetH) {
