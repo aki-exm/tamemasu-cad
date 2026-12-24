@@ -287,20 +287,19 @@
       btn.type = 'button';
       btn.className = 'warning-item ' + w.level;
       var prefix = w.level === 'error' ? '【要修正】' : '【確認】';
-      var jumpText = w.side ? '編集面を開く →' : (w.target === 'print' ? '縮尺設定を開く →' : '');
+      var jumpText = '';
+      if (w.side) jumpText = '編集面を開く →';
+      else if (w.target === 'print') jumpText = '縮尺設定を開く →';
       btn.innerHTML = '<span>' + escapeHtml(prefix + w.message) + '</span>' + (jumpText ? '<span class="warning-jump">' + jumpText + '</span>' : '');
       btn.addEventListener('click', function () {
         if (w.side) {
           selectSide(w.side, true);
-        } else if (w.target === 'print') {
-          var scaleEl = $('print-scale');
-          if (scaleEl && typeof scaleEl.scrollIntoView === 'function') {
-            scaleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-          if (scaleEl && typeof scaleEl.focus === 'function') {
-            scaleEl.focus();
-          }
+          return;
         }
+        var scaleEl = w.target === 'print' ? $('print-scale') : null;
+        if (!scaleEl) return;
+        if (typeof scaleEl.scrollIntoView === 'function') scaleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof scaleEl.focus === 'function') scaleEl.focus();
       });
       box.appendChild(btn);
     });
@@ -327,13 +326,10 @@
         return;
       }
       var c = s.config;
-      var posText;
-      if (c.align === 'center') {
-        posText = c.offset ? (ALIGN_LABELS[c.align] + '（' + fmtSigned(c.offset) + '）') : ALIGN_LABELS[c.align];
-      } else {
-        var offsetPart = c.offset ? (' / ' + fmtSigned(c.offset)) : '';
-        posText = ALIGN_LABELS[c.align] + '（' + REF_LABELS[c.alignRef] + offsetPart + '）';
-      }
+      var posDetails = [];
+      if (c.align !== 'center') posDetails.push(REF_LABELS[c.alignRef]);
+      if (c.offset) posDetails.push(fmtSigned(c.offset));
+      var posText = ALIGN_LABELS[c.align] + (posDetails.length ? ('（' + posDetails.join(' / ') + '）') : '');
       var angText = c.angleDeg !== 0 ? (' / 斜め ' + fmtSigned(c.angleDeg) + '°') : ' / 直角 0°';
       var taperPart = s.isTapered
         ? ('（壁摺付 ' + r1(s.maxTaperDeg) + '°・内幅 ' + r1(s.wallOpenInnerW) + '）')
@@ -453,6 +449,10 @@
     showToast(label);
   }
 
+  function formatCustomBasinLabel(basin) {
+    return 'カスタム溜桝 ' + basin.innerW + '×' + basin.innerD;
+  }
+
   function bindBasinEvents() {
     $('input-title').addEventListener('input', function (e) { state.title = e.target.value; renderAll(); });
     $('input-note').addEventListener('input', function (e) { state.projectNote = e.target.value; renderAll(); });
@@ -465,7 +465,7 @@
         state.basin.label = p.name;
         applyFields(state.basin, p, BASIN_DIM_FIELDS);
       } else {
-        state.basin.label = 'カスタム溜桝 ' + state.basin.innerW + '×' + state.basin.innerD;
+        state.basin.label = formatCustomBasinLabel(state.basin);
       }
       syncBasinInputs();
       renderAll();
@@ -478,7 +478,7 @@
         if (val === null) return;
         state.basin[field] = val;
         if (state.basin.presetId === 'custom') {
-          state.basin.label = 'カスタム溜桝 ' + state.basin.innerW + '×' + state.basin.innerD;
+          state.basin.label = formatCustomBasinLabel(state.basin);
         }
         renderAll();
       });
@@ -488,7 +488,7 @@
         state.basin[field] = currentModel.basin[field];
         el.value = state.basin[field];
         if (state.basin.presetId === 'custom' && prev !== state.basin[field]) {
-          state.basin.label = 'カスタム溜桝 ' + state.basin.innerW + '×' + state.basin.innerD;
+          state.basin.label = formatCustomBasinLabel(state.basin);
           renderAll();
           return;
         }

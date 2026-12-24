@@ -373,19 +373,16 @@ test('PDF出力の定型縮尺計算・A4/A3収まり判定・表題枠/DXF反�
   assert.equal(merged.printScale, 'auto-std');
 });
 
-test('画面初期化(init)と主要タップ・ボタン操作がエラーなく動作すること', () => {
+function createAppTestHarness() {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const appSrc = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-
   const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-  const appIds = [...new Set([...appSrc.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))];
-  assert.deepEqual(
-    appIds.filter((id) => !htmlIds.has(id)),
-    [],
-    'app.jsが参照する全IDがindex.htmlに存在すること'
-  );
-
   const elements = new Map();
+  const windowListeners = {};
+  const queuedTimers = [];
+  const store = new Map();
+  let focusedId = null;
+
   function makeEl(id, tag = 'div', attrs = {}) {
     const classes = new Set();
     return {
@@ -401,18 +398,14 @@ test('画面初期化(init)と主要タップ・ボタン操作がエラーな�
       className: '',
       scrollLeft: 0,
       scrollTop: 0,
+      children: [],
       style: { setProperty() {}, removeProperty() {} },
       classList: {
         add(c) { classes.add(c); },
         remove(c) { classes.delete(c); },
         toggle(c, force) {
-          if (force === undefined) {
-            if (classes.has(c)) classes.delete(c); else classes.add(c);
-          } else if (force) {
-            classes.add(c);
-          } else {
-            classes.delete(c);
-          }
+          const shouldAdd = force === undefined ? !classes.has(c) : Boolean(force);
+          if (shouldAdd) classes.add(c); else classes.delete(c);
         },
         contains(c) { return classes.has(c); }
       },
@@ -421,22 +414,24 @@ test('画面初期化(init)と主要タップ・ボタン操作がエラーな�
       setAttribute(k, v) { this.attributes[k] = String(v); },
       getAttribute(k) { return this.attributes[k] ?? null; },
       addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
-      appendChild() {},
-      scrollIntoView() {}
+      appendChild(child) { this.children.push(child); },
+      scrollIntoView() {},
+      focus() { focusedId = id; }
     };
   }
 
   for (const id of htmlIds) elements.set(id, makeEl(id));
-  const chipEls = [...html.matchAll(/class="gutter-chip"[^>]*data-gutter="([^"]+)"/g)]
-    .map((m) => makeEl('', 'button', { 'data-gutter': m[1] }));
-  const tabEls = [...html.matchAll(/class="side-tab[^"]*"[^>]*data-side="([^"]+)"/g)]
-    .map((m) => makeEl('', 'button', { 'data-side': m[1] }));
-  const alignEls = [...html.matchAll(/class="align-btn"[^>]*data-align="([^"]+)"/g)]
-    .map((m) => makeEl('', 'button', { 'data-align': m[1] }));
-  const angleChipEls = [...html.matchAll(/class="chip-btn"[^>]*data-angle="([^"]+)"/g)]
-    .map((m) => makeEl('', 'button', { 'data-angle': m[1] }));
+  const bySelector = {
+    '.gutter-chip': [...html.matchAll(/class="gutter-chip"[^>]*data-gutter="([^"]+)"/g)]
+      .map((m) => makeEl('', 'button', { 'data-gutter': m[1] })),
+    '.side-tab': [...html.matchAll(/class="side-tab[^"]*"[^>]*data-side="([^"]+)"/g)]
+      .map((m) => makeEl('', 'button', { 'data-side': m[1] })),
+    '.align-btn': [...html.matchAll(/class="align-btn"[^>]*data-align="([^"]+)"/g)]
+      .map((m) => makeEl('', 'button', { 'data-align': m[1] })),
+    '.chip-btn': [...html.matchAll(/class="chip-btn"[^>]*data-angle="([^"]+)"/g)]
+      .map((m) => makeEl('', 'button', { 'data-angle': m[1] }))
+  };
 
-  const store = new Map();
   const sandbox = {
     Tamemasu: { catalog, geometry, renderer, exporters },
     localStorage: {
@@ -449,23 +444,40 @@ test('画面初期化(init)と主要タップ・ボタン操作がエラーな�
       body: { appendChild() {}, removeChild() {} },
       getElementById: (id) => elements.get(id) || null,
       createElement: (tag) => makeEl('', tag),
-      querySelectorAll: (sel) => {
-        if (sel === '.gutter-chip') return chipEls;
-        if (sel === '.side-tab') return tabEls;
-        if (sel === '.align-btn') return alignEls;
-        if (sel === '.chip-btn') return angleChipEls;
-        return [];
-      },
+      querySelectorAll: (sel) => bySelector[sel] || [],
       addEventListener() {}
     },
-    addEventListener() {},
-    setTimeout: () => 1,
-    clearTimeout: () => {}
+    addEventListener(ev, fn) { (windowListeners[ev] ||= []).push(fn); },
+    setTimeout(fn) { queuedTimers.push(fn); return queuedTimers.length; },
+    clearTimeout() {}
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
-
   vm.runInNewContext(appSrc, sandbox, { filename: 'js/app.js' });
+
+  return {
+    appSrc,
+    htmlIds,
+    elements,
+    chipEls: bySelector['.gutter-chip'],
+    tabEls: bySelector['.side-tab'],
+    alignEls: bySelector['.align-btn'],
+    angleChipEls: bySelector['.chip-btn'],
+    windowListeners,
+    getFocusedId: () => focusedId,
+    flushTimers: () => { while (queuedTimers.length) queuedTimers.shift()(); }
+  };
+}
+
+test('画面初期化(init)と主要タップ・ボタン操作がエラーなく動作すること', () => {
+  const { appSrc, htmlIds, elements, chipEls, tabEls, alignEls, angleChipEls } = createAppTestHarness();
+
+  const appIds = [...new Set([...appSrc.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))];
+  assert.deepEqual(
+    appIds.filter((id) => !htmlIds.has(id)),
+    [],
+    'app.jsが参照する全IDがindex.htmlに存在すること'
+  );
 
   // Initial render completed
   assert.ok(elements.get('svg-stage').innerHTML.includes('<svg'), '初回SVG図面が描画されること');
@@ -534,59 +546,7 @@ test('監査修正6件の再発防止検証（PDF警告・中央揃え表記・�
   assert.ok(Math.abs(wideSize.width / wideSize.height - 10000 / 2000) < 0.005, '横長図面のPNG縦横比を維持すること');
 
   // 1(UI), 2(center spec text), 4(custom blur label sync), 5(pan outside mouseup)
-  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const appSrc = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-  const elements = new Map();
-  const windowListeners = {};
-  const queuedTimers = [];
-  let focusedId = null;
-
-  function makeEl(id, tag = 'div', attrs = {}) {
-    const classes = new Set();
-    return {
-      id, tagName: tag.toUpperCase(), value: '', checked: false, disabled: false, open: false, hidden: false,
-      textContent: '', innerHTML: '', className: '', scrollLeft: 0, scrollTop: 0,
-      children: [],
-      style: { setProperty() {}, removeProperty() {} },
-      classList: {
-        add(c) { classes.add(c); }, remove(c) { classes.delete(c); },
-        toggle(c, f) { if (f === undefined) { if (classes.has(c)) classes.delete(c); else classes.add(c); } else if (f) classes.add(c); else classes.delete(c); },
-        contains(c) { return classes.has(c); }
-      },
-      attributes: { ...attrs },
-      listeners: {},
-      setAttribute(k, v) { this.attributes[k] = String(v); },
-      getAttribute(k) { return this.attributes[k] ?? null; },
-      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
-      appendChild(child) { this.children.push(child); },
-      scrollIntoView() {},
-      focus() { focusedId = id; }
-    };
-  }
-  for (const id of htmlIds) elements.set(id, makeEl(id));
-  const tabEls = [...html.matchAll(/class="side-tab[^"]*"[^>]*data-side="([^"]+)"/g)]
-    .map((m) => makeEl('', 'button', { 'data-side': m[1] }));
-
-  const sandbox = {
-    Tamemasu: { catalog, geometry, renderer, exporters },
-    localStorage: { getItem: () => null, setItem: () => {} },
-    document: {
-      readyState: 'complete',
-      head: { appendChild() {} },
-      body: { appendChild() {}, removeChild() {} },
-      getElementById: (id) => elements.get(id) || null,
-      createElement: (tag) => makeEl('', tag),
-      querySelectorAll: (sel) => (sel === '.side-tab' ? tabEls : []),
-      addEventListener() {}
-    },
-    addEventListener(ev, fn) { (windowListeners[ev] ||= []).push(fn); },
-    setTimeout(fn) { queuedTimers.push(fn); return queuedTimers.length; },
-    clearTimeout() {}
-  };
-  sandbox.window = sandbox;
-  sandbox.globalThis = sandbox;
-  vm.runInNewContext(appSrc, sandbox, { filename: 'js/app.js' });
+  const { elements, tabEls, windowListeners, getFocusedId, flushTimers } = createAppTestHarness();
 
   // 2. Center-aligned right/left sides in spec table omit 外側揃え / 内壁揃え
   const specHtml = elements.get('spec-table-body').innerHTML;
@@ -601,7 +561,7 @@ test('監査修正6件の再発防止検証（PDF警告・中央揃え表記・�
   const printWarnBtn = warnBtns.find((b) => b.innerHTML.includes('縮尺設定を開く'));
   assert.ok(printWarnBtn, 'PDF警告に「縮尺設定を開く」リンクが表示されること');
   printWarnBtn.listeners.click[0]();
-  assert.equal(focusedId, 'print-scale', 'PDF警告クリックで縮尺セレクトへフォーカスすること');
+  assert.equal(getFocusedId(), 'print-scale', 'PDF警告クリックで縮尺セレクトへフォーカスすること');
 
   // 4. Custom basin blur clamps out-of-range value and syncs label in spec table
   elements.get('basin-preset').listeners.change[0]({ target: { value: 'custom' } });
@@ -615,7 +575,7 @@ test('監査修正6件の再発防止検証（PDF警告・中央揃え表記・�
   elements.get('canvas-wrapper').listeners.mousedown[0]({ button: 0, clientX: 100, clientY: 100 });
   windowListeners.mousemove[0]({ clientX: 140, clientY: 100 });
   windowListeners.mouseup[0]();
-  while (queuedTimers.length) queuedTimers.shift()();
+  flushTimers();
   const mockSideTarget = { closest: () => ({ getAttribute: () => 'right' }) };
   elements.get('svg-stage').listeners.click[0]({ target: mockSideTarget });
   assert.equal(tabEls[1].getAttribute('aria-selected'), 'true', '枠外ドロップ後の次クリックで側面切替が反応すること');
