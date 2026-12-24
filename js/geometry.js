@@ -459,10 +459,12 @@
     var paperKey = rawPaper === 'A3' ? 'A3' : 'A4';
     var paper = PAPER_BOUNDS[paperKey];
     var bestStd = STD_SCALES[STD_SCALES.length - 1];
+    var bestStdFits = false;
     for (var i = 0; i < STD_SCALES.length; i++) {
       var cand = STD_SCALES[i];
       if (sheetW / cand <= paper.maxW + 0.05 && sheetH / cand <= paper.maxH + 0.05) {
         bestStd = cand;
+        bestStdFits = true;
         break;
       }
     }
@@ -496,10 +498,21 @@
     var fitsPaper = (sheetW / denom <= paper.maxW + 0.5) && (sheetH / denom <= paper.maxH + 0.5);
 
     if (!fitsPaper && warnings) {
+      var advice;
+      if (bestStdFits) {
+        advice = paperKey === 'A4'
+          ? ('1/' + bestStd + ' 以下または A3横 をお選びください。')
+          : ('1/' + bestStd + ' 以下をお選びください。');
+      } else {
+        advice = paperKey === 'A4'
+          ? 'A3横 または「用紙いっぱい (NON SCALE)」をお選びください。'
+          : '「用紙いっぱい (NON SCALE)」をお選びください。';
+      }
       warnings.push({
         level: 'warn',
-        side: 'top',
-        message: 'PDF縮尺 1/' + denom + ' では ' + paper.label + ' の印刷枠（' + paper.maxW + '×' + paper.maxH + 'mm）に収まりません（必要 ' + printWmm + '×' + printHmm + 'mm）。1/' + bestStd + ' 以下または A3横 をお選びください。'
+        side: null,
+        target: 'print',
+        message: 'PDF縮尺 1/' + denom + ' では ' + paper.label + ' の印刷枠（' + paper.maxW + '×' + paper.maxH + 'mm）に収まりません（必要 ' + printWmm + '×' + printHmm + 'mm）。' + advice
       });
     }
 

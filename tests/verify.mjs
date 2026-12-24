@@ -495,4 +495,130 @@ test('画面初期化(init)と主要タップ・ボタン操作がエラーな�
   assert.equal(elements.get('side-angle').value, -15);
 });
 
+test('監査修正6件の再発防止検証（PDF警告・中央揃え表記・印刷CSS・カスタム補正・パン後クリック・PNG比率）', () => {
+  // 1. PDF overflow warnings: A3 doesn't repeat A3, 1/100 overflow suggests NON SCALE, side=null/target='print'
+  const a3Over = geometry.buildDrawingModel({
+    paperSize: 'A3',
+    printScale: 10,
+    basin: { innerW: 1000, innerD: 1000, wallT: 150, innerH: 1050, bottomT: 150 },
+    sides: { top: { enabled: false }, right: { enabled: false }, bottom: { enabled: false }, left: { enabled: false } }
+  });
+  const a3Warn = a3Over.warnings.find((w) => w.target === 'print');
+  assert.ok(a3Warn, 'PDF縮尺警告に target="print" が付くこと');
+  assert.equal(a3Warn.side, null, 'PDF縮尺警告は特定側溝面(side)に紐づけないこと');
+  assert.ok(!a3Warn.message.includes('または A3横'), 'A3横選択時に重複してA3横を提案しないこと');
+
+  const hugeA4 = geometry.buildDrawingModel({
+    paperSize: 'A4',
+    printScale: 'auto-std',
+    basin: { innerW: 3000, innerD: 3000, wallT: 500, innerH: 4000, bottomT: 500 },
+    sides: {
+      top: { enabled: true, outerW: 830, innerW: 600, outerH: 830, innerH: 600, lidT: 230, bottomT: 0, align: 'center', angleDeg: 45 },
+      right: { enabled: false },
+      bottom: { enabled: false },
+      left: { enabled: false }
+    }
+  });
+  const hugeWarn = hugeA4.warnings.find((w) => w.target === 'print');
+  assert.ok(hugeWarn && hugeWarn.message.includes('NON SCALE'), '1/100超過時はNON SCALEを案内すること');
+
+  // 3. Print CSS uses display: block on .canvas-wrapper to prevent flex shrinking of scaled PDF
+  const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  const printBlock = css.slice(css.indexOf('@media print'));
+  assert.match(printBlock, /\.canvas-wrapper\s*\{[^}]*display:\s*block;/, '印刷CSSの.canvas-wrapperがdisplay:blockであること');
+
+  // 6. PNG export size preserves aspect ratio on extreme tall/wide sheets
+  const tallSize = exporters.computePngSize(2000, 10000);
+  assert.ok(Math.abs(tallSize.width / tallSize.height - 2000 / 10000) < 0.005, '縦長図面のPNG縦横比を維持すること');
+  const wideSize = exporters.computePngSize(10000, 2000);
+  assert.ok(Math.abs(wideSize.width / wideSize.height - 10000 / 2000) < 0.005, '横長図面のPNG縦横比を維持すること');
+
+  // 1(UI), 2(center spec text), 4(custom blur label sync), 5(pan outside mouseup)
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const appSrc = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const elements = new Map();
+  const windowListeners = {};
+  const queuedTimers = [];
+  let focusedId = null;
+
+  function makeEl(id, tag = 'div', attrs = {}) {
+    const classes = new Set();
+    return {
+      id, tagName: tag.toUpperCase(), value: '', checked: false, disabled: false, open: false, hidden: false,
+      textContent: '', innerHTML: '', className: '', scrollLeft: 0, scrollTop: 0,
+      children: [],
+      style: { setProperty() {}, removeProperty() {} },
+      classList: {
+        add(c) { classes.add(c); }, remove(c) { classes.delete(c); },
+        toggle(c, f) { if (f === undefined) { if (classes.has(c)) classes.delete(c); else classes.add(c); } else if (f) classes.add(c); else classes.delete(c); },
+        contains(c) { return classes.has(c); }
+      },
+      attributes: { ...attrs },
+      listeners: {},
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      getAttribute(k) { return this.attributes[k] ?? null; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      appendChild(child) { this.children.push(child); },
+      scrollIntoView() {},
+      focus() { focusedId = id; }
+    };
+  }
+  for (const id of htmlIds) elements.set(id, makeEl(id));
+  const tabEls = [...html.matchAll(/class="side-tab[^"]*"[^>]*data-side="([^"]+)"/g)]
+    .map((m) => makeEl('', 'button', { 'data-side': m[1] }));
+
+  const sandbox = {
+    Tamemasu: { catalog, geometry, renderer, exporters },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    document: {
+      readyState: 'complete',
+      head: { appendChild() {} },
+      body: { appendChild() {}, removeChild() {} },
+      getElementById: (id) => elements.get(id) || null,
+      createElement: (tag) => makeEl('', tag),
+      querySelectorAll: (sel) => (sel === '.side-tab' ? tabEls : []),
+      addEventListener() {}
+    },
+    addEventListener(ev, fn) { (windowListeners[ev] ||= []).push(fn); },
+    setTimeout(fn) { queuedTimers.push(fn); return queuedTimers.length; },
+    clearTimeout() {}
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(appSrc, sandbox, { filename: 'js/app.js' });
+
+  // 2. Center-aligned right/left sides in spec table omit 外側揃え / 内壁揃え
+  const specHtml = elements.get('spec-table-body').innerHTML;
+  assert.ok(!specHtml.includes('中央揃え（外側揃え'), '中央揃え時に外側揃え表記を出さないこと');
+  assert.ok(!specHtml.includes('中央揃え（内壁揃え'), '中央揃え時に内壁揃え表記を出さないこと');
+  assert.ok(specHtml.includes('中央揃え / 斜め +10°'), '中央揃え表記が簡潔に出力されること');
+
+  // 1(UI). Overflow scale warning does not flag top tab and clicking focuses print-scale
+  elements.get('print-scale').listeners.change[0]({ target: { value: '10' } });
+  assert.equal(elements.get('alert-top').className, 'tab-alert', 'PDF縮尺警告で上(A面)タブに警告ドットを出さないこと');
+  const warnBtns = elements.get('warnings-container').children;
+  const printWarnBtn = warnBtns.find((b) => b.innerHTML.includes('縮尺設定を開く'));
+  assert.ok(printWarnBtn, 'PDF警告に「縮尺設定を開く」リンクが表示されること');
+  printWarnBtn.listeners.click[0]();
+  assert.equal(focusedId, 'print-scale', 'PDF警告クリックで縮尺セレクトへフォーカスすること');
+
+  // 4. Custom basin blur clamps out-of-range value and syncs label in spec table
+  elements.get('basin-preset').listeners.change[0]({ target: { value: 'custom' } });
+  elements.get('basin-innerW').listeners.input[0]({ target: { value: '50' } });
+  elements.get('basin-innerW').listeners.blur[0]();
+  assert.equal(elements.get('basin-innerW').value, 100);
+  assert.ok(elements.get('spec-table-body').innerHTML.includes('カスタム溜桝 100×500'), 'カスタム溜桝のblur補正後に名称も同期すること');
+
+  // 5. Drag-pan released outside svg-stage does not swallow next side click
+  elements.get('btn-zoom-in').listeners.click[0]();
+  elements.get('canvas-wrapper').listeners.mousedown[0]({ button: 0, clientX: 100, clientY: 100 });
+  windowListeners.mousemove[0]({ clientX: 140, clientY: 100 });
+  windowListeners.mouseup[0]();
+  while (queuedTimers.length) queuedTimers.shift()();
+  const mockSideTarget = { closest: () => ({ getAttribute: () => 'right' }) };
+  elements.get('svg-stage').listeners.click[0]({ target: mockSideTarget });
+  assert.equal(tabEls[1].getAttribute('aria-selected'), 'true', '枠外ドロップ後の次クリックで側面切替が反応すること');
+});
+
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

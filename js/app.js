@@ -253,6 +253,7 @@
     var warnLevelBySide = {};
     if (model && model.warnings) {
       model.warnings.forEach(function (w) {
+        if (!w.side) return;
         if (w.level === 'error' || !warnLevelBySide[w.side]) {
           warnLevelBySide[w.side] = w.level;
         }
@@ -286,9 +287,20 @@
       btn.type = 'button';
       btn.className = 'warning-item ' + w.level;
       var prefix = w.level === 'error' ? '【要修正】' : '【確認】';
-      btn.innerHTML = '<span>' + escapeHtml(prefix + w.message) + '</span><span class="warning-jump">編集面を開く →</span>';
+      var jumpText = w.side ? '編集面を開く →' : (w.target === 'print' ? '縮尺設定を開く →' : '');
+      btn.innerHTML = '<span>' + escapeHtml(prefix + w.message) + '</span>' + (jumpText ? '<span class="warning-jump">' + jumpText + '</span>' : '');
       btn.addEventListener('click', function () {
-        selectSide(w.side, true);
+        if (w.side) {
+          selectSide(w.side, true);
+        } else if (w.target === 'print') {
+          var scaleEl = $('print-scale');
+          if (scaleEl && typeof scaleEl.scrollIntoView === 'function') {
+            scaleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          if (scaleEl && typeof scaleEl.focus === 'function') {
+            scaleEl.focus();
+          }
+        }
       });
       box.appendChild(btn);
     });
@@ -315,8 +327,13 @@
         return;
       }
       var c = s.config;
-      var offsetPart = c.offset ? (' / ' + fmtSigned(c.offset)) : '';
-      var posText = ALIGN_LABELS[c.align] + '（' + REF_LABELS[c.alignRef] + offsetPart + '）';
+      var posText;
+      if (c.align === 'center') {
+        posText = c.offset ? (ALIGN_LABELS[c.align] + '（' + fmtSigned(c.offset) + '）') : ALIGN_LABELS[c.align];
+      } else {
+        var offsetPart = c.offset ? (' / ' + fmtSigned(c.offset)) : '';
+        posText = ALIGN_LABELS[c.align] + '（' + REF_LABELS[c.alignRef] + offsetPart + '）';
+      }
       var angText = c.angleDeg !== 0 ? (' / 斜め ' + fmtSigned(c.angleDeg) + '°') : ' / 直角 0°';
       var taperPart = s.isTapered
         ? ('（壁摺付 ' + r1(s.maxTaperDeg) + '°・内幅 ' + r1(s.wallOpenInnerW) + '）')
@@ -467,8 +484,14 @@
       });
       el.addEventListener('blur', function () {
         if (!currentModel) return;
+        var prev = state.basin[field];
         state.basin[field] = currentModel.basin[field];
         el.value = state.basin[field];
+        if (state.basin.presetId === 'custom' && prev !== state.basin[field]) {
+          state.basin.label = 'カスタム溜桝 ' + state.basin.innerW + '×' + state.basin.innerD;
+          renderAll();
+          return;
+        }
         saveState(state);
       });
     });
@@ -705,6 +728,9 @@
       if (!panState) return;
       panState = null;
       wrapper.classList.remove('is-panning');
+      if (didPanCanvas) {
+        setTimeout(function () { didPanCanvas = false; }, 0);
+      }
     });
     wrapper.addEventListener('dblclick', function () {
       if (zoomPct === 100) return;

@@ -320,13 +320,21 @@
     triggerDownload(blob, makeFilename(model, 'svg'));
   }
 
+  function computePngSize(sheetW, sheetH) {
+    var scale = Math.min(1.4, 2600 / Math.max(sheetW, sheetH, 1));
+    return {
+      width: Math.max(1, Math.round(sheetW * scale)),
+      height: Math.max(1, Math.round(sheetH * scale))
+    };
+  }
+
   function exportPNG(model, onError) {
     var svgText = Tamemasu.renderer.renderSVG(model, { includeStamp: true });
     var sheetW = model.layout.totalWidth;
     var sheetH = model.layout.totalHeight + STAMP_BAND_H;
-    var scale = Math.min(1.4, 2600 / Math.max(sheetW, sheetH));
-    var outW = Math.max(800, Math.round(sheetW * scale));
-    var outH = Math.max(600, Math.round(sheetH * scale));
+    var size = computePngSize(sheetW, sheetH);
+    var outW = size.width;
+    var outH = size.height;
 
     var url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }));
     var img = new Image();
@@ -369,6 +377,7 @@
     exportSVG: exportSVG,
     exportPNG: exportPNG,
     exportPDF: exportPDF,
+    computePngSize: computePngSize,
     makeFilename: makeFilename
   };
 

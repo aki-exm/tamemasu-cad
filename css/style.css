@@ -1081,6 +1081,7 @@ select:focus-visible {
     gap: 6px;
   }
   .canvas-wrapper {
+    display: block;
     border: none;
     box-shadow: none;
     padding: 0;
