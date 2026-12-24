@@ -84,22 +84,46 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  function sanitizePrintScale(raw, fallback) {
+    if (raw === 'auto-std' || raw === 'fit') return raw;
+    var n = parseNumericInput(raw);
+    if (n !== null && geometry.STD_SCALES.indexOf(n) >= 0) return n;
+    return fallback;
+  }
+
+  function sanitizeNumericFields(target, fallback, fields) {
+    fields.forEach(function (f) {
+      var n = parseNumericInput(target[f]);
+      target[f] = n !== null ? n : fallback[f];
+    });
+  }
+
+  function isPlainObject(v) {
+    return Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  }
+
   function mergeStateWithDefaults(parsed) {
     var def = createDefaultState();
-    if (!parsed || typeof parsed !== 'object') return def;
+    if (!isPlainObject(parsed)) return def;
+
+    var basin = Object.assign({}, def.basin, isPlainObject(parsed.basin) ? parsed.basin : {});
+    sanitizeNumericFields(basin, def.basin, BASIN_DIM_FIELDS);
 
     var merged = {
       title: typeof parsed.title === 'string' ? parsed.title : def.title,
       projectNote: typeof parsed.projectNote === 'string' ? parsed.projectNote : def.projectNote,
       paperSize: parsed.paperSize === 'A3' ? 'A3' : 'A4',
-      printScale: parsed.printScale != null ? parsed.printScale : def.printScale,
-      basin: Object.assign({}, def.basin, parsed.basin && typeof parsed.basin === 'object' ? parsed.basin : {}),
+      printScale: sanitizePrintScale(parsed.printScale, def.printScale),
+      basin: basin,
       sides: {}
     };
 
+    var sideNumericFields = SIDE_NUM_FIELDS.concat(['angleDeg']);
     Object.keys(OPPOSITE_SIDE).forEach(function (k) {
-      var savedSide = parsed.sides && parsed.sides[k] && typeof parsed.sides[k] === 'object' ? parsed.sides[k] : null;
-      merged.sides[k] = Object.assign({}, def.sides[k], savedSide || {});
+      var savedSide = isPlainObject(parsed.sides) && isPlainObject(parsed.sides[k]) ? parsed.sides[k] : null;
+      var side = Object.assign({}, def.sides[k], savedSide || {});
+      sanitizeNumericFields(side, def.sides[k], sideNumericFields);
+      merged.sides[k] = side;
     });
 
     return merged;
@@ -166,6 +190,8 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       el.classList.remove('show');
+      if (undoBtn) undoBtn.hidden = true;
+      undoSnapshot = null;
     }, opts.duration || 2800);
   }
 

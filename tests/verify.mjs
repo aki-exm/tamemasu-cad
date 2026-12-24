@@ -622,6 +622,29 @@ test('UI/UX改善5件の検証（角度ハイライト・コピーUndo・接続O
   // Active side jump button scrolls to side editor card
   mobile.elements.get('btn-jump-side-editor').listeners.click[0]();
   assert.equal(mobile.getLastScrolledId(), 'side-config-card', '編集中バーのボタンで編集カードへ移動すること');
+
+  // Toast timeout hides Undo button and discards stale undo snapshot
+  mobile.tabEls[0].listeners.click[0]();
+  mobile.elements.get('btn-copy-opposite').listeners.click[0]();
+  assert.equal(mobile.elements.get('toast-undo-btn').hidden, false);
+  mobile.flushTimers();
+  assert.equal(mobile.elements.get('toast-undo-btn').hidden, true, 'トースト消滅時に元に戻すボタンがhiddenになること');
+  mobile.tabEls[2].listeners.click[0]();
+  mobile.elements.get('toast-undo-btn').listeners.click[0]();
+  assert.equal(mobile.elements.get('side-angle').value, 30, 'トースト消滅後は元に戻すが誤発動しないこと');
+
+  // Long unbroken label wraps safely inside active-side-bar & corrupted saved state falls back cleanly
+  assert.match(css, /\.active-side-summary\s*\{[^}]*overflow-wrap:\s*anywhere;/, '長い側溝名の折り返し保護があること');
+  const recoveredBad = stateUtil.mergeStateWithDefaults({
+    printScale: 'invalid-scale',
+    basin: { innerW: null, wallT: 'oops' },
+    sides: { top: { enabled: true, outerW: null, angleDeg: 'NaN' } }
+  });
+  assert.equal(recoveredBad.printScale, 'auto-std', '不正な保存縮尺が初期値へフォールバックすること');
+  assert.equal(recoveredBad.basin.innerW, 500, 'null数値の溜桝幅が初期値へフォールバックすること');
+  assert.equal(recoveredBad.basin.wallT, 150, '非数値の壁厚が初期値へフォールバックすること');
+  assert.equal(recoveredBad.sides.top.outerW, 410, 'null数値の側溝外幅が初期値へフォールバックすること');
+  assert.equal(recoveredBad.sides.top.angleDeg, 0, 'NaN文字列の角度が初期値へフォールバックすること');
 });
 
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

@@ -962,6 +962,7 @@ select:focus-visible {
   font-size: 0.82rem;
   font-weight: 600;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .btn-jump-editor {
