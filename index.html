@@ -52,23 +52,23 @@
           <div class="details-body form-grid-2">
             <label class="field">
               <span>内幅 X (mm)</span>
-              <input type="number" id="basin-innerW" min="100" max="3000" step="10" />
+              <input type="number" inputmode="numeric" id="basin-innerW" min="100" max="3000" step="10" />
             </label>
             <label class="field">
               <span>内奥行 Y (mm)</span>
-              <input type="number" id="basin-innerD" min="100" max="3000" step="10" />
+              <input type="number" inputmode="numeric" id="basin-innerD" min="100" max="3000" step="10" />
             </label>
             <label class="field">
               <span>壁厚 t (mm)</span>
-              <input type="number" id="basin-wallT" min="30" max="500" step="10" />
+              <input type="number" inputmode="numeric" id="basin-wallT" min="30" max="500" step="10" />
             </label>
             <label class="field">
               <span>内深さ Hi (mm)</span>
-              <input type="number" id="basin-innerH" min="150" max="4000" step="10" />
+              <input type="number" inputmode="numeric" id="basin-innerH" min="150" max="4000" step="10" />
             </label>
             <label class="field">
               <span>底版厚 tb (mm)</span>
-              <input type="number" id="basin-bottomT" min="30" max="500" step="10" />
+              <input type="number" inputmode="numeric" id="basin-bottomT" min="30" max="500" step="10" />
             </label>
           </div>
         </details>
@@ -104,6 +104,11 @@
               <span id="side-enabled-text">この面に側溝を接続する</span>
             </label>
             <span id="side-edge-guide" class="edge-guide"></span>
+          </div>
+
+          <div id="side-disabled-state" class="side-disabled-state" hidden>
+            <p id="side-disabled-msg">この面は現在「接続なし」です。</p>
+            <button type="button" id="btn-enable-side" class="btn-enable-side">＋ この面に側溝を接続する</button>
           </div>
 
           <fieldset id="side-fields" class="side-fields">
@@ -151,27 +156,27 @@
                 <div class="form-grid-3">
                   <label class="field">
                     <span>外幅</span>
-                    <input type="number" id="side-outerW" min="60" max="2000" step="5" />
+                    <input type="number" inputmode="numeric" id="side-outerW" min="60" max="2000" step="5" />
                   </label>
                   <label class="field">
                     <span>内幅</span>
-                    <input type="number" id="side-innerW" min="40" max="1800" step="5" />
+                    <input type="number" inputmode="numeric" id="side-innerW" min="40" max="1800" step="5" />
                   </label>
                   <label class="field">
                     <span>全高</span>
-                    <input type="number" id="side-outerH" min="60" max="2500" step="5" />
+                    <input type="number" inputmode="numeric" id="side-outerH" min="60" max="2500" step="5" />
                   </label>
                   <label class="field">
                     <span>内高</span>
-                    <input type="number" id="side-innerH" min="40" max="2200" step="5" />
+                    <input type="number" inputmode="numeric" id="side-innerH" min="40" max="2200" step="5" />
                   </label>
                   <label class="field">
                     <span>蓋厚目安</span>
-                    <input type="number" id="side-lidT" min="0" max="400" step="5" />
+                    <input type="number" inputmode="numeric" id="side-lidT" min="0" max="400" step="5" />
                   </label>
                   <label class="field">
                     <span>底板厚</span>
-                    <input type="number" id="side-bottomT" min="0" max="400" step="5" />
+                    <input type="number" inputmode="numeric" id="side-bottomT" min="0" max="400" step="5" />
                   </label>
                 </div>
               </div>
@@ -198,7 +203,7 @@
               </label>
               <label class="field">
                 <span>天端からの下げ (mm)</span>
-                <input type="number" id="side-dropFromTop" min="0" max="2000" step="5" />
+                <input type="number" inputmode="numeric" id="side-dropFromTop" min="0" max="2000" step="5" />
               </label>
               <div class="computed-box">
                 <span>泥だめ深さ</span>
@@ -287,16 +292,27 @@
         </div>
       </div>
 
-      <div class="drawing-legend no-print" aria-label="図面の凡例">
-        <span class="legend-item"><i class="swatch swatch-outer"></i>側溝外形（外壁突き当て）</span>
-        <span class="legend-item"><i class="swatch swatch-water"></i>外壁水路開口</span>
-        <span class="legend-item"><i class="swatch swatch-taper"></i>内壁側 摺付・斜め開口</span>
-        <span class="legend-item"><i class="swatch swatch-hidden"></i>桝内壁・底版</span>
-        <span class="legend-item"><i class="swatch swatch-center"></i>中心線</span>
-      </div>
+      <details class="legend-details no-print" id="legend-details" open>
+        <summary class="legend-summary">図面の凡例（色・線の見方）</summary>
+        <div class="drawing-legend" aria-label="図面の凡例">
+          <span class="legend-item"><i class="swatch swatch-outer"></i>側溝外形（外壁突き当て）</span>
+          <span class="legend-item"><i class="swatch swatch-water"></i>外壁水路開口</span>
+          <span class="legend-item"><i class="swatch swatch-taper"></i>内壁側 摺付・斜め開口</span>
+          <span class="legend-item"><i class="swatch swatch-hidden"></i>桝内壁・底版</span>
+          <span class="legend-item"><i class="swatch swatch-center"></i>中心線</span>
+        </div>
+      </details>
 
       <div class="canvas-wrapper" id="canvas-wrapper">
         <div class="svg-stage" id="svg-stage"></div>
+      </div>
+
+      <div class="active-side-bar no-print" id="active-side-bar">
+        <div class="active-side-info">
+          <span class="active-side-pill" id="active-side-pill">A面（上）</span>
+          <span class="active-side-summary" id="active-side-summary">-</span>
+        </div>
+        <button type="button" id="btn-jump-side-editor" class="btn-jump-editor">この面を設定 ↓</button>
       </div>
 
       <div class="spec-sheet" id="spec-section">

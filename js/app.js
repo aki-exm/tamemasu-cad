@@ -129,6 +129,7 @@
   var currentModel = null;
   var toastTimer = null;
   var undoSnapshot = null;
+  var undoRestoreMessage = '前の設定に戻しました。';
   var didPanCanvas = false;
 
   function $(id) {
@@ -187,6 +188,12 @@
     }
   }
 
+  function syncAngleChips(angleDeg) {
+    document.querySelectorAll('.chip-btn').forEach(function (btn) {
+      btn.classList.toggle('active', Number(btn.getAttribute('data-angle')) === angleDeg);
+    });
+  }
+
   function syncSideInputs() {
     var s = state.sides[activeSide];
     var meta = getSideMeta(activeSide);
@@ -196,6 +203,9 @@
     $('side-enabled-text').textContent = meta.label + ' に側溝を接続する';
     $('side-edge-guide').textContent = '左=' + meta.leftEdgeLabel + ' ／ 右=' + meta.rightEdgeLabel;
     $('side-fields').disabled = !s.enabled;
+    $('side-disabled-state').hidden = Boolean(s.enabled);
+    $('side-disabled-msg').textContent = meta.label + ' は現在「接続なし」です。';
+    $('btn-enable-side').textContent = '＋ ' + meta.shortLabel + ' に側溝を接続する';
 
     $('side-preset').value = s.presetId || 'custom';
     $('side-label').value = s.label || '';
@@ -209,6 +219,7 @@
     $('side-dropFromTop').value = s.dropFromTop || 0;
     $('side-angle').value = s.angleDeg || 0;
     $('side-angle-range').value = Math.max(-45, Math.min(45, s.angleDeg || 0));
+    syncAngleChips(s.angleDeg || 0);
 
     if (s.presetId === 'custom') {
       $('side-dims-details').open = true;
@@ -358,7 +369,10 @@
     $('meta-summary').textContent = state.projectNote ? state.projectNote.slice(0, 14) : '任意入力';
 
     var active = model.sides[activeSide];
+    var activeMeta = getSideMeta(activeSide);
+    $('active-side-pill').textContent = activeMeta.shortLabel;
     if (!active || !active.enabled) {
+      $('active-side-summary').textContent = '接続なし';
       $('side-sump-display').textContent = '-';
       $('side-dims-summary').textContent = '接続なし';
       $('side-angle-calc').textContent = '';
@@ -366,6 +380,8 @@
     }
 
     var c = active.config;
+    var angSummary = c.angleDeg !== 0 ? (fmtSigned(c.angleDeg) + '°') : '直角';
+    $('active-side-summary').textContent = c.label + '（' + ALIGN_LABELS[c.align] + '・' + angSummary + '）';
     $('side-dims-summary').textContent = '外' + r1(c.outerW) + '×高' + r1(c.outerH) + ' / 内' + r1(c.innerW);
     $('side-sump-display').textContent = r1(active.sumpDepth) + ' mm';
     if (active.isTapered) {
@@ -441,12 +457,14 @@
   }
 
   function copyActiveSideTo(targetKeys, label) {
+    undoSnapshot = cloneState(state);
+    undoRestoreMessage = 'コピー前の設定に戻しました。';
     var src = cloneState(state.sides[activeSide]);
     targetKeys.forEach(function (k) {
       state.sides[k] = cloneState(src);
     });
     renderAll();
-    showToast(label);
+    showToast(label, { allowUndo: true, duration: 6000 });
   }
 
   function formatCustomBasinLabel(basin) {
@@ -541,6 +559,19 @@
       state.sides[activeSide].enabled = e.target.checked;
       syncSideInputs();
       renderAll();
+    });
+
+    $('btn-enable-side').addEventListener('click', function () {
+      state.sides[activeSide].enabled = true;
+      syncSideInputs();
+      renderAll();
+    });
+
+    $('btn-jump-side-editor').addEventListener('click', function () {
+      var card = $('side-config-card');
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
 
     function applySidePreset(id) {
@@ -640,6 +671,7 @@
     state.sides[activeSide].angleDeg = deg;
     $('side-angle-range').value = Math.max(-45, Math.min(45, deg));
     if (syncNumericInput) $('side-angle').value = deg;
+    syncAngleChips(deg);
     renderAll();
   }
 
@@ -673,7 +705,9 @@
     });
     $('btn-export-png').addEventListener('click', function () {
       notifyExport('PNG画像を生成しています...');
-      exporters.exportPNG(currentModel, showToast);
+      exporters.exportPNG(currentModel, showToast, function () {
+        notifyExport('PNG画像を保存しました');
+      });
     });
     $('btn-export-svg').addEventListener('click', function () {
       exporters.exportSVG(currentModel);
@@ -686,6 +720,7 @@
 
     $('btn-reset').addEventListener('click', function () {
       undoSnapshot = cloneState(state);
+      undoRestoreMessage = 'リセット前の設定に戻しました。';
       state = createDefaultState();
       activeSide = 'top';
       zoomPct = 100;
@@ -702,7 +737,7 @@
       syncBasinInputs();
       syncSideInputs();
       renderAll();
-      showToast('リセット前の設定に戻しました。');
+      showToast(undoRestoreMessage);
     });
   }
 
@@ -741,6 +776,9 @@
   }
 
   function init() {
+    if (typeof global.matchMedia === 'function' && global.matchMedia('(max-width: 960px)').matches) {
+      $('legend-details').open = false;
+    }
     populateGroupedSelect($('basin-preset'), catalog.BASIN_PRESETS);
     populateGroupedSelect($('side-preset'), catalog.GUTTER_PRESETS);
     syncBasinInputs();

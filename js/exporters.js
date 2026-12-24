@@ -328,7 +328,7 @@
     };
   }
 
-  function exportPNG(model, onError) {
+  function exportPNG(model, onError, onDone) {
     var svgText = Tamemasu.renderer.renderSVG(model, { includeStamp: true });
     var sheetW = model.layout.totalWidth;
     var sheetH = model.layout.totalHeight + STAMP_BAND_H;
@@ -351,6 +351,7 @@
         canvas.toBlob(function (pngBlob) {
           if (pngBlob) {
             triggerDownload(pngBlob, makeFilename(model, 'png'));
+            if (onDone) onDone();
           } else if (onError) {
             onError('PNGの生成に失敗しました。');
           }

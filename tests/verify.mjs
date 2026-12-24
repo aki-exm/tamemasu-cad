@@ -373,7 +373,7 @@ test('PDF出力の定型縮尺計算・A4/A3収まり判定・表題枠/DXF反�
   assert.equal(merged.printScale, 'auto-std');
 });
 
-function createAppTestHarness() {
+function createAppTestHarness(options = {}) {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const appSrc = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
@@ -382,6 +382,7 @@ function createAppTestHarness() {
   const queuedTimers = [];
   const store = new Map();
   let focusedId = null;
+  let lastScrolledId = null;
 
   function makeEl(id, tag = 'div', attrs = {}) {
     const classes = new Set();
@@ -391,7 +392,7 @@ function createAppTestHarness() {
       value: '',
       checked: false,
       disabled: false,
-      open: false,
+      open: id === 'legend-details',
       hidden: false,
       textContent: '',
       innerHTML: '',
@@ -415,7 +416,7 @@ function createAppTestHarness() {
       getAttribute(k) { return this.attributes[k] ?? null; },
       addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
       appendChild(child) { this.children.push(child); },
-      scrollIntoView() {},
+      scrollIntoView() { lastScrolledId = id; },
       focus() { focusedId = id; }
     };
   }
@@ -447,6 +448,7 @@ function createAppTestHarness() {
       querySelectorAll: (sel) => bySelector[sel] || [],
       addEventListener() {}
     },
+    matchMedia: () => ({ matches: Boolean(options.isMobile) }),
     addEventListener(ev, fn) { (windowListeners[ev] ||= []).push(fn); },
     setTimeout(fn) { queuedTimers.push(fn); return queuedTimers.length; },
     clearTimeout() {}
@@ -465,6 +467,7 @@ function createAppTestHarness() {
     angleChipEls: bySelector['.chip-btn'],
     windowListeners,
     getFocusedId: () => focusedId,
+    getLastScrolledId: () => lastScrolledId,
     flushTimers: () => { while (queuedTimers.length) queuedTimers.shift()(); }
   };
 }
@@ -579,6 +582,46 @@ test('監査修正6件の再発防止検証（PDF警告・中央揃え表記・�
   const mockSideTarget = { closest: () => ({ getAttribute: () => 'right' }) };
   elements.get('svg-stage').listeners.click[0]({ target: mockSideTarget });
   assert.equal(tabEls[1].getAttribute('aria-selected'), 'true', '枠外ドロップ後の次クリックで側面切替が反応すること');
+});
+
+test('UI/UX改善5件の検証（角度ハイライト・コピーUndo・接続OFF導線・スマホ凡例折りたたみ・編集中バー）', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('scroll-margin-top: 72px;'), '固定バー被り防止のscroll-margin-topがあること');
+  assert.ok(css.includes('font-size: 16px;'), 'スマホ入力ズーム防止の16px指定があること');
+  assert.ok(html.includes('inputmode="numeric" id="basin-innerW"'), '正数値欄にinputmode="numeric"があること');
+  assert.ok(!html.includes('inputmode="numeric" id="side-offset"'), '負数対応のoffset欄はnumeric制限しないこと');
+
+  const mobile = createAppTestHarness({ isMobile: true });
+  assert.equal(mobile.elements.get('legend-details').open, false, 'スマホ幅では初期状態で凡例が折りたたまれて図面が見やすいこと');
+
+  // Active angle chip highlight on default top side (0deg = index 2)
+  assert.equal(mobile.angleChipEls[2].classList.contains('active'), true, '初期0°の角度チップが選択ハイライトされること');
+  mobile.angleChipEls[4].listeners.click[0](); // +30°
+  assert.equal(mobile.angleChipEls[4].classList.contains('active'), true, '+30°選択時にチップがハイライトされること');
+  assert.equal(mobile.angleChipEls[2].classList.contains('active'), false);
+
+  // Disabled bottom side shows 1-tap enable UI & tapping enables it
+  mobile.tabEls[2].listeners.click[0](); // bottom (default OFF)
+  assert.equal(mobile.elements.get('side-disabled-state').hidden, false, '接続なし面で案内パネルが表示されること');
+  assert.equal(mobile.elements.get('active-side-pill').textContent, 'C面（下）');
+  assert.equal(mobile.elements.get('active-side-summary').textContent, '接続なし');
+  mobile.elements.get('btn-enable-side').listeners.click[0]();
+  assert.equal(mobile.elements.get('side-enabled').checked, true, '1タップボタンで側溝接続がONになること');
+  assert.equal(mobile.elements.get('side-disabled-state').hidden, true);
+
+  // Copy opposite supports Undo
+  mobile.tabEls[0].listeners.click[0](); // top (+30°)
+  mobile.elements.get('btn-copy-opposite').listeners.click[0](); // copies to bottom
+  assert.equal(mobile.elements.get('toast-undo-btn').hidden, false, '反対面コピー直後に「元に戻す」が表示されること');
+  mobile.tabEls[2].listeners.click[0]();
+  assert.equal(mobile.elements.get('side-angle').value, 30);
+  mobile.elements.get('toast-undo-btn').listeners.click[0]();
+  assert.equal(mobile.elements.get('side-angle').value, 0, 'コピー前の角度へ元に戻せること');
+
+  // Active side jump button scrolls to side editor card
+  mobile.elements.get('btn-jump-side-editor').listeners.click[0]();
+  assert.equal(mobile.getLastScrolledId(), 'side-config-card', '編集中バーのボタンで編集カードへ移動すること');
 });
 
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

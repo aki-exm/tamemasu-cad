@@ -149,6 +149,13 @@ select:focus-visible {
   align-items: start;
 }
 
+#preview-section,
+#control-section,
+#spec-section,
+#side-config-card {
+  scroll-margin-top: 72px;
+}
+
 .control-panel {
   display: flex;
   flex-direction: column;
@@ -463,8 +470,40 @@ select:focus-visible {
 }
 
 .side-fields:disabled {
-  opacity: 0.45;
-  pointer-events: none;
+  display: none;
+}
+
+.side-disabled-state {
+  padding: 16px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
+  text-align: center;
+}
+
+.side-disabled-state p {
+  margin: 0 0 10px 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.btn-enable-side {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--primary);
+  border-radius: 7px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.btn-enable-side:hover {
+  background: var(--primary-hover);
 }
 
 /* Quick Gutter Selector */
@@ -603,6 +642,12 @@ select:focus-visible {
 .chip-btn:hover {
   background: #fef3c7;
   border-color: #d97706;
+}
+
+.chip-btn.active {
+  background: #d97706;
+  border-color: #d97706;
+  color: #fff;
 }
 
 .angle-calc {
@@ -807,18 +852,102 @@ select:focus-visible {
 }
 
 /* Drawing Legend */
+.legend-details {
+  background: #f8fafc;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+
+.legend-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  list-style: none;
+}
+
+.legend-summary::-webkit-details-marker {
+  display: none;
+}
+
+.legend-summary::before {
+  content: "▸";
+  color: var(--primary);
+}
+
+.legend-details[open] > .legend-summary::before {
+  content: "▾";
+}
+
 .drawing-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  padding: 7px 12px;
-  background: #f8fafc;
-  border: 1px solid var(--border-soft);
-  border-radius: 8px;
+  padding: 0 12px 9px 12px;
   font-size: 0.76rem;
   font-weight: 600;
   color: #334155;
+}
+
+/* Active Side Quick Bar */
+.active-side-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+}
+
+.active-side-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.active-side-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.active-side-summary {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.btn-jump-editor {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  min-height: 36px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-jump-editor:hover {
+  background: #e0f2fe;
 }
 
 .legend-item {
@@ -997,7 +1126,31 @@ select:focus-visible {
 @media (max-width: 960px) {
   .app-header {
     position: static;
-    padding: 12px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .export-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #btn-export-pdf,
+  #btn-export-dxf {
+    grid-column: span 3;
+  }
+  #btn-export-png,
+  #btn-export-svg,
+  #btn-reset {
+    grid-column: span 2;
+  }
+  .export-actions .btn {
+    padding: 6px 8px;
+    min-height: 40px;
+    font-size: 0.8rem;
   }
   .header-divider {
     display: none;
@@ -1036,15 +1189,25 @@ select:focus-visible {
     order: -1;
   }
   .canvas-wrapper {
-    min-height: 280px;
+    min-height: 260px;
     padding: 8px;
   }
-  .btn,
+  .form-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .field input[type="text"],
+  .field input[type="number"],
+  .field select,
+  .angle-num-wrap input,
+  .inline-select select {
+    font-size: 16px;
+  }
   .align-btn,
   .chip-btn,
   .gutter-chip,
   .btn-mini,
-  .btn-soft {
+  .btn-soft,
+  .btn-jump-editor {
     min-height: 44px;
   }
   .copy-bar {
