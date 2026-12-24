@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -370,6 +371,128 @@ test('PDF出力の定型縮尺計算・A4/A3収まり判定・表題枠/DXF反�
   const merged = stateUtil.mergeStateWithDefaults({ basin: { innerW: 500 } });
   assert.equal(merged.paperSize, 'A4');
   assert.equal(merged.printScale, 'auto-std');
+});
+
+test('画面初期化(init)と主要タップ・ボタン操作がエラーなく動作すること', () => {
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const appSrc = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+
+  const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const appIds = [...new Set([...appSrc.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))];
+  assert.deepEqual(
+    appIds.filter((id) => !htmlIds.has(id)),
+    [],
+    'app.jsが参照する全IDがindex.htmlに存在すること'
+  );
+
+  const elements = new Map();
+  function makeEl(id, tag = 'div', attrs = {}) {
+    const classes = new Set();
+    return {
+      id,
+      tagName: tag.toUpperCase(),
+      value: '',
+      checked: false,
+      disabled: false,
+      open: false,
+      hidden: false,
+      textContent: '',
+      innerHTML: '',
+      className: '',
+      scrollLeft: 0,
+      scrollTop: 0,
+      style: { setProperty() {}, removeProperty() {} },
+      classList: {
+        add(c) { classes.add(c); },
+        remove(c) { classes.delete(c); },
+        toggle(c, force) {
+          if (force === undefined) {
+            if (classes.has(c)) classes.delete(c); else classes.add(c);
+          } else if (force) {
+            classes.add(c);
+          } else {
+            classes.delete(c);
+          }
+        },
+        contains(c) { return classes.has(c); }
+      },
+      attributes: { ...attrs },
+      listeners: {},
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      getAttribute(k) { return this.attributes[k] ?? null; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      appendChild() {},
+      scrollIntoView() {}
+    };
+  }
+
+  for (const id of htmlIds) elements.set(id, makeEl(id));
+  const chipEls = [...html.matchAll(/class="gutter-chip"[^>]*data-gutter="([^"]+)"/g)]
+    .map((m) => makeEl('', 'button', { 'data-gutter': m[1] }));
+  const tabEls = [...html.matchAll(/class="side-tab[^"]*"[^>]*data-side="([^"]+)"/g)]
+    .map((m) => makeEl('', 'button', { 'data-side': m[1] }));
+  const alignEls = [...html.matchAll(/class="align-btn"[^>]*data-align="([^"]+)"/g)]
+    .map((m) => makeEl('', 'button', { 'data-align': m[1] }));
+  const angleChipEls = [...html.matchAll(/class="chip-btn"[^>]*data-angle="([^"]+)"/g)]
+    .map((m) => makeEl('', 'button', { 'data-angle': m[1] }));
+
+  const store = new Map();
+  const sandbox = {
+    Tamemasu: { catalog, geometry, renderer, exporters },
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); }
+    },
+    document: {
+      readyState: 'complete',
+      head: { appendChild() {} },
+      body: { appendChild() {}, removeChild() {} },
+      getElementById: (id) => elements.get(id) || null,
+      createElement: (tag) => makeEl('', tag),
+      querySelectorAll: (sel) => {
+        if (sel === '.gutter-chip') return chipEls;
+        if (sel === '.side-tab') return tabEls;
+        if (sel === '.align-btn') return alignEls;
+        if (sel === '.chip-btn') return angleChipEls;
+        return [];
+      },
+      addEventListener() {}
+    },
+    addEventListener() {},
+    setTimeout: () => 1,
+    clearTimeout: () => {}
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+
+  vm.runInNewContext(appSrc, sandbox, { filename: 'js/app.js' });
+
+  // Initial render completed
+  assert.ok(elements.get('svg-stage').innerHTML.includes('<svg'), '初回SVG図面が描画されること');
+  assert.ok(elements.get('spec-table-body').innerHTML.includes('溜桝本体'), '初回仕様一覧表が描画されること');
+
+  // Side tab tap switches active side
+  assert.equal(tabEls[1].listeners.click?.length, 1, '面タブにクリックハンドラが登録されること');
+  tabEls[1].listeners.click[0]();
+  assert.equal(tabEls[1].getAttribute('aria-selected'), 'true', '右(B面)タブが選択状態になること');
+
+  // Quick gutter chip tap updates preset
+  assert.equal(chipEls[0].listeners.click?.length, 1, '1タップ側溝ボタンにハンドラが登録されること');
+  chipEls[0].listeners.click[0]();
+  assert.equal(elements.get('side-preset').value, chipEls[0].getAttribute('data-gutter'));
+
+  // Align, angle chip, zoom, reset & undo buttons respond
+  alignEls[2].listeners.click[0]();
+  assert.equal(alignEls[2].classList.contains('active'), true);
+  angleChipEls[1].listeners.click[0]();
+  assert.equal(elements.get('side-angle').value, -15);
+  elements.get('btn-zoom-in').listeners.click[0]();
+  assert.equal(elements.get('zoom-label').textContent, '120%');
+  elements.get('btn-reset').listeners.click[0]();
+  assert.equal(elements.get('zoom-label').textContent, '100%');
+  elements.get('toast-undo-btn').listeners.click[0]();
+  tabEls[1].listeners.click[0]();
+  assert.equal(elements.get('side-angle').value, -15);
 });
 
 console.log(`\n全 ${passed} 件の検証に合格しました。`);

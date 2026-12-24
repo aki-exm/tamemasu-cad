@@ -475,9 +475,6 @@
   }
 
   function bindSideEvents() {
-    document.querySelectorAll('.gutter-chip').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-gutter') === s.presetId);
-    });
     document.querySelectorAll('.side-tab').forEach(function (btn) {
       btn.addEventListener('click', function () {
         selectSide(btn.getAttribute('data-side'), false);
